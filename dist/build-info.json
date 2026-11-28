@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "fdfb2af2da872e8f91eb8c5e2c9598023c2a63f2",
-  "shortSha": "fdfb2af",
-  "message": "feat(mobile): dedicated Kiwi Browser packaging and Android compatibility suite",
-  "commitDate": "2026-11-28T15:44:30+06:00",
-  "builtAt": "2026-11-28T09:44:57.293Z"
+  "commitSha": "3f299743367d00532797a193b55ffe58e4d4b79c",
+  "shortSha": "3f29974",
+  "message": "style: format popup and update mobile viewports",
+  "commitDate": "2026-11-28T15:54:39+06:00",
+  "builtAt": "2026-11-28T09:55:14.540Z"
 }
