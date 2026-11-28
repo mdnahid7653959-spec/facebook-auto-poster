@@ -1456,6 +1456,309 @@ async function attachPhotosToDialog(dialog: HTMLElement, mediaList: string[]): P
 // Alias for semantic clarity
 const attachMediaToDialog = attachPhotosToDialog;
 
+const ADD_GROUPS_KEYWORDS = [
+  'add groups',
+  'add to groups',
+  'post in more groups',
+  'post to more groups',
+  'share to more groups',
+  'share to groups',
+  'post in more places',
+  'post to more places',
+  'more groups',
+  'cross-post',
+  'crosspost',
+  'গ্রুপ যোগ করুন',
+  'গ্রুপ যোগ',
+  'আরও গ্রুপ',
+  'আরও গ্রুপে পোস্ট',
+  'আরও জায়গায় পোস্ট',
+  'গ্রুপে পোস্ট করুন',
+  '+ groups',
+  '+ add groups',
+  '+ গ্রুপ',
+];
+
+/**
+ * Finds the "Add groups" / "Post in more groups" trigger button in the Create Post modal.
+ */
+function findAddGroupsTrigger(dialog: HTMLElement): HTMLElement | null {
+  // Strategy 1: Targeted ARIA labels inside the dialog header or audience bar
+  const ariaSelectors = [
+    '[aria-label*="Add groups" i]',
+    '[aria-label*="Post in more groups" i]',
+    '[aria-label*="Post to more groups" i]',
+    '[aria-label*="Share to more groups" i]',
+    '[aria-label*="Post in more places" i]',
+    '[aria-label*="গ্রুপ যোগ করুন" i]',
+    '[aria-label*="আরও গ্রুপ" i]',
+    '[aria-label*="গ্রুপে পোস্ট" i]',
+    'div[role="button"][aria-label*="groups" i]',
+    'button[aria-label*="groups" i]',
+  ];
+
+  for (const sel of ariaSelectors) {
+    const candidate = dialog.querySelector<HTMLElement>(sel);
+    if (candidate && isElementVisible(candidate)) {
+      return candidate;
+    }
+  }
+
+  // Strategy 2: Scan all clickable buttons/pills in dialog (especially near the top 40% of composer)
+  const allClickables = Array.from(
+    dialog.querySelectorAll<HTMLElement>('[role="button"], button, div[tabindex="0"]')
+  );
+
+  for (const el of allClickables) {
+    if (!isElementVisible(el)) continue;
+    const aria = (el.getAttribute('aria-label') || '').toLowerCase().trim();
+    const txt = (el.textContent || '').toLowerCase().trim();
+
+    if (aria === 'close' || aria === 'post' || aria === 'publish' || txt === 'post' || txt === 'publish') {
+      continue;
+    }
+
+    for (const kw of ADD_GROUPS_KEYWORDS) {
+      if (aria.includes(kw) || txt === kw || (txt.length < 40 && txt.includes(kw))) {
+        return el;
+      }
+    }
+  }
+
+  // Strategy 3: Check document body modal or flyout triggers
+  const bodyTriggers = Array.from(
+    document.querySelectorAll<HTMLElement>('[role="dialog"] [role="button"]')
+  );
+  for (const el of bodyTriggers) {
+    if (!isElementVisible(el)) continue;
+    const txt = (el.textContent || '').toLowerCase().trim();
+    for (const kw of ADD_GROUPS_KEYWORDS) {
+      if (txt === kw || (txt.length < 35 && txt.includes(kw))) {
+        return el;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Clicks the "Add groups" button and waits for the groups selection modal to appear.
+ */
+async function openAddGroupsSelector(dialog: HTMLElement): Promise<HTMLElement | null> {
+  const trigger = findAddGroupsTrigger(dialog);
+  if (!trigger) return null;
+
+  console.log('[AGP:CrossPost] Found "Add groups" trigger button. Clicking to open groups list...');
+  trigger.scrollIntoView({ behavior: 'instant', block: 'center' });
+  await sleep(60);
+
+  // Dispatch click
+  const mouseOpts = { bubbles: true, cancelable: true, view: window };
+  trigger.dispatchEvent(new PointerEvent('pointerdown', mouseOpts));
+  trigger.dispatchEvent(new MouseEvent('mousedown', mouseOpts));
+  trigger.dispatchEvent(new PointerEvent('pointerup', mouseOpts));
+  trigger.dispatchEvent(new MouseEvent('mouseup', mouseOpts));
+  trigger.click();
+
+  // Poll for group selector modal/flyout (up to 3000ms)
+  const start = Date.now();
+  while (Date.now() - start < 3000) {
+    const modals = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="dialog"], [role="menu"], div[aria-modal="true"], div[data-pagelet*="Group"]')
+    );
+    for (const m of modals) {
+      if (m !== dialog && isElementVisible(m)) {
+        const hasCheckboxes = Boolean(
+          m.querySelector('input[type="checkbox"], div[role="checkbox"], div[aria-checked]')
+        );
+        const hasList = Boolean(
+          m.querySelector('[role="list"], [role="listbox"], [role="menu"]')
+        );
+        if (hasCheckboxes || hasList) {
+          return m;
+        }
+      }
+    }
+
+    const innerSelector = dialog.querySelector<HTMLElement>('[role="listbox"], [role="list"], div[data-testid*="group_list"]');
+    if (innerSelector && isElementVisible(innerSelector)) {
+      return innerSelector;
+    }
+
+    await sleep(40);
+  }
+
+  return null;
+}
+
+/**
+ * Selects up to `count` (default 9) groups from the group selection list.
+ */
+async function selectBatchOfGroups(
+  selectorModal: HTMLElement,
+  count = 9,
+  upcomingGroups: Array<{ id: string; groupId: string; groupName?: string }> = []
+): Promise<{ selectedCount: number; selectedItemIds: string[]; selectedGroupNames: string[] }> {
+  const selectedItemIds: string[] = [];
+  const selectedGroupNames: string[] = [];
+  let selectedCount = 0;
+
+  const checkboxes = Array.from(
+    selectorModal.querySelectorAll<HTMLElement>(
+      'input[type="checkbox"], div[role="checkbox"], [aria-checked]'
+    )
+  );
+
+  console.log(`[AGP:CrossPost] Found ${checkboxes.length} checkboxes in groups selector modal. Target count: ${count}`);
+
+  // Strategy A: Match by target group names if provided in upcomingGroups
+  if (upcomingGroups.length > 0) {
+    for (const target of upcomingGroups) {
+      if (selectedCount >= count) break;
+      if (!target.groupName || !target.groupName.trim()) continue;
+
+      const normTarget = target.groupName.trim().toLowerCase();
+
+      for (const cb of checkboxes) {
+        if (selectedCount >= count) break;
+        const row = cb.closest<HTMLElement>('div[role="listitem"], li, tr, [role="row"], div') || cb;
+        const rowText = (row.textContent || '').toLowerCase();
+
+        if (rowText.includes(normTarget)) {
+          const isChecked = cb.getAttribute('aria-checked') === 'true' || (cb as HTMLInputElement).checked;
+          if (!isChecked) {
+            cb.click();
+            await sleep(40);
+            selectedCount++;
+            selectedItemIds.push(target.id);
+            selectedGroupNames.push(target.groupName);
+            console.log(`[AGP:CrossPost] Selected target group #${selectedCount}: ${target.groupName}`);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // Strategy B: If fewer than count were selected by name, select sequential unselected checkboxes
+  if (selectedCount < count && checkboxes.length > 0) {
+    for (const cb of checkboxes) {
+      if (selectedCount >= count) break;
+      const isChecked = cb.getAttribute('aria-checked') === 'true' || (cb as HTMLInputElement).checked;
+      if (!isChecked) {
+        cb.click();
+        await sleep(40);
+
+        const row = cb.closest<HTMLElement>('div[role="listitem"], li, tr, [role="row"]') || cb.parentElement;
+        const name = (row?.textContent || `Group ${selectedCount + 1}`).trim().slice(0, 40);
+
+        selectedCount++;
+        selectedGroupNames.push(name);
+
+        const matchedUpcoming = upcomingGroups[selectedCount - 1];
+        if (matchedUpcoming && !selectedItemIds.includes(matchedUpcoming.id)) {
+          selectedItemIds.push(matchedUpcoming.id);
+        }
+
+        console.log(`[AGP:CrossPost] Sequentially checked group #${selectedCount}: ${name}`);
+      }
+    }
+  }
+
+  return { selectedCount, selectedItemIds, selectedGroupNames };
+}
+
+/**
+ * Confirms the group selection and closes the selection flyout.
+ */
+async function confirmAddGroupsSelection(selectorModal: HTMLElement): Promise<boolean> {
+  const confirmBtn = Array.from(
+    selectorModal.querySelectorAll<HTMLElement>('[role="button"], button')
+  ).find(b => {
+    const t = (b.textContent || b.getAttribute('aria-label') || '').toLowerCase().trim();
+    return (
+      t === 'done' ||
+      t === 'save' ||
+      t === 'apply' ||
+      t === 'confirm' ||
+      t === 'সম্পন্ন' ||
+      t === 'ঠিক আছে' ||
+      t === 'সংরক্ষণ' ||
+      t === 'যোগ করুন' ||
+      t.includes('done') ||
+      t.includes('save') ||
+      t.includes('সম্পন্ন')
+    );
+  });
+
+  if (confirmBtn && isElementVisible(confirmBtn)) {
+    confirmBtn.click();
+    await sleep(250);
+    return true;
+  }
+
+  const closeBtn = selectorModal.querySelector<HTMLElement>('[aria-label="Close" i], [aria-label="Back" i]');
+  if (closeBtn && isElementVisible(closeBtn)) {
+    closeBtn.click();
+    await sleep(200);
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * High-level orchestrator for "Add groups" cross-posting (selects 9 groups per post).
+ */
+async function handleMultiGroupCrossPosting(
+  dialog: HTMLElement,
+  upcomingGroups: Array<{ id: string; groupId: string; groupName?: string }> = [],
+  batchSize = 9
+): Promise<{ count: number; selectedItemIds: string[]; selectedGroupNames: string[] }> {
+  try {
+    const trigger = findAddGroupsTrigger(dialog);
+    if (!trigger) {
+      console.log('[AGP:CrossPost] "Add groups" trigger not present on this composer. Proceeding with single post.');
+      return { count: 0, selectedItemIds: [], selectedGroupNames: [] };
+    }
+
+    autoPostStatus = '⚡ Step 3.5: Opening "Add groups" (৯টি গ্রুপ সিলেকশন)...';
+    renderHelperPanel();
+
+    const selectorModal = await openAddGroupsSelector(dialog);
+    if (!selectorModal) {
+      console.warn('[AGP:CrossPost] Could not open groups selection modal.');
+      return { count: 0, selectedItemIds: [], selectedGroupNames: [] };
+    }
+
+    autoPostStatus = `⚡ Step 3.5: Selecting ${batchSize} groups in "Add groups"...`;
+    renderHelperPanel();
+
+    const result = await selectBatchOfGroups(selectorModal, batchSize, upcomingGroups);
+    await sleep(150);
+
+    await confirmAddGroupsSelection(selectorModal);
+    await sleep(200);
+
+    if (result.selectedCount > 0) {
+      autoPostStatus = `⚡ Step 3.5: ${result.selectedCount} groups selected in "Add groups"!`;
+      renderHelperPanel();
+      showToast(`⚡ "Add groups" এ ${result.selectedCount}টি গ্রুপ সিলেক্ট করা হয়েছে!`, true);
+    }
+
+    return {
+      count: result.selectedCount,
+      selectedItemIds: result.selectedItemIds,
+      selectedGroupNames: result.selectedGroupNames,
+    };
+  } catch (err) {
+    console.warn('[AGP:CrossPost] Error during multi-group cross-posting:', err);
+    return { count: 0, selectedItemIds: [], selectedGroupNames: [] };
+  }
+}
+
+
 /**
  * Checks if text or aria-label indicates user is already a member / joined.
  */
@@ -1730,7 +2033,7 @@ function closePostDialogIfOpen() { }
  */
 async function sendGuaranteedQueueMessage(
   type: 'MARK_AS_POSTED' | 'SKIP_CURRENT_ITEM',
-  payload: { itemId: string; reason?: string }
+  payload: { itemId: string; reason?: string; additionalItemIds?: string[] }
 ): Promise<void> {
   const maxAttempts = 6;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -2012,6 +2315,16 @@ async function runAutomatedPostingRoutine() {
       }
     }
 
+    // 3.5 Check and handle "Add groups" multi-group cross-posting (9 groups)
+    let crossPostedItemIds: string[] = [];
+    const upcoming = activePayload.upcomingQueueItems || [];
+    const batchSize = activePayload.multiGroupBatchSize || 9;
+
+    const crossPostResult = await handleMultiGroupCrossPosting(dialog, upcoming, batchSize);
+    if (crossPostResult.count > 0) {
+      crossPostedItemIds = crossPostResult.selectedItemIds;
+    }
+
     // 4. Click Submit Post button INSTANTLY as soon as ready!
     autoPostStatus = hasVideo
       ? '⚡ Step 4/4: Video uploading & submitting post... (ভিডিও আপলোড হচ্ছে)'
@@ -2117,12 +2430,20 @@ async function runAutomatedPostingRoutine() {
 
     const qIdx = activePayload.queueIndex;
     const total = activePayload.totalQueueItems;
-    const posted = (activePayload.postedCount || (qIdx - 1)) + 1;
-    showToast(`⚡ Auto-Posted to Group #${qIdx}! (${posted}/${total} done)`);
+    const basePosted = (activePayload.postedCount || (qIdx - 1)) + 1;
+    const crossCount = crossPostedItemIds.length;
+    const totalPostedNow = basePosted + crossCount;
+
+    if (crossCount > 0) {
+      showToast(`⚡ Auto-Posted to Group #${qIdx} + ${crossCount} groups via "Add groups"! (${totalPostedNow}/${total} done)`);
+    } else {
+      showToast(`⚡ Auto-Posted to Group #${qIdx}! (${basePosted}/${total} done)`);
+    }
 
     // Advance queue via background service worker with guaranteed delivery!
     await sendGuaranteedQueueMessage('MARK_AS_POSTED', {
       itemId: activePayload.queueItem.id,
+      additionalItemIds: crossPostedItemIds,
     });
 
   } catch (err: unknown) {

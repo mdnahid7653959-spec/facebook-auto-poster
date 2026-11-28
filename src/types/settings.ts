@@ -12,6 +12,8 @@ export interface QueueSettings {
   requireConfirmation: boolean;
   delayBetweenItemsSec: number;     // Human pacing delay between posts (e.g. 15s)
   maxItemsPerSession: number;        // Prevent runaway sessions
+  multiGroupBatchSize?: number;      // Number of groups to cross-post to via "Add groups" (default: 9)
+  enableMultiGroupCrossPost?: boolean; // Enable automatic 9-group batch cross-posting
 }
 
 export interface AISettings {

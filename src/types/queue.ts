@@ -23,6 +23,8 @@ export interface QueueItem {
   completedAt?: number;
   errorMessage?: string;
   retryCount?: number;
+  crossPostedGroupIds?: string[];
+  crossPostedCount?: number;
 }
 
 export interface QueueState {

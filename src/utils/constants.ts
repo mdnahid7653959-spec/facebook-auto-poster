@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     requireConfirmation: true,
     delayBetweenItemsSec: 0,
     maxItemsPerSession: 50,
+    multiGroupBatchSize: 9,
+    enableMultiGroupCrossPost: true,
   },
   ai: {
     provider: 'openai',

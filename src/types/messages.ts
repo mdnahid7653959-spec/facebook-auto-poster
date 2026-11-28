@@ -67,6 +67,8 @@ export interface ActivePostTabPayload {
   expectedGroupUrl?: string;
   currentDetectedGroupName?: string;
   currentDetectedGroupId?: string;
+  upcomingQueueItems?: Array<{ id: string; groupId: string; groupName?: string; groupUrl?: string }>;
+  multiGroupBatchSize?: number;
 }
 
 export interface FbPageDetectedPayload {

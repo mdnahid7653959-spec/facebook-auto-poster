@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "0e094234ec59f8f56a11bcb8ad5e8234fb85345f",
-  "shortSha": "0e09423",
-  "message": "feat: root manifest for direct GitHub ZIP loading in Kiwi Browser and mobile direct download link",
-  "commitDate": "2026-11-28T14:50:32+06:00",
-  "builtAt": "2026-11-28T09:02:08.226Z"
+  "commitSha": "599e5a8662b4ce8eeaaca8e8df78fe2bcc48e39a",
+  "shortSha": "599e5a8",
+  "message": "feat: real-time GitHub update check and 1-click mobile zip updater in UpdateModal",
+  "commitDate": "2026-11-28T15:02:49+06:00",
+  "builtAt": "2026-11-28T09:34:40.197Z"
 }

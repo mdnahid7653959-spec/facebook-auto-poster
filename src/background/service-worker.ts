@@ -1125,15 +1125,32 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
         case 'MARK_AS_POSTED': {
           const state = await getQueueState();
-          const currentId = message.payload ? (message.payload as { itemId: string }).itemId : state.currentItemId;
+          const p = message.payload as { itemId?: string; additionalItemIds?: string[] } | undefined;
+          const currentId = p?.itemId || state.currentItemId;
           if (!currentId) {
             sendResponse({ success: false, error: 'No active item to mark as posted' });
             return;
           }
 
           await recordItemPosted(currentId);
+
+          // Mark any additional cross-posted groups (e.g. 9 groups selected via "Add groups")
+          const additionalItemIds = p?.additionalItemIds || [];
+          if (Array.isArray(additionalItemIds) && additionalItemIds.length > 0) {
+            for (const addId of additionalItemIds) {
+              if (addId && addId !== currentId) {
+                try {
+                  await recordItemPosted(addId);
+                } catch (recErr) {
+                  console.warn(`[AGP:Worker] Error marking additional item ${addId} as posted:`, recErr);
+                }
+              }
+            }
+            console.log(`[AGP:Worker] Multi-group cross-post: marked ${additionalItemIds.length} extra groups as POSTED.`);
+          }
+
           showNotification('Post Completed', 'Group marked as posted.').catch(() => {});
-          dispatchWebhookEvent('POST_MARKED_POSTED', { itemId: currentId }).catch(() => {});
+          dispatchWebhookEvent('POST_MARKED_POSTED', { itemId: currentId, additionalCount: additionalItemIds.length }).catch(() => {});
 
           const settings = await getSettings();
           if (!state.isPaused) {
@@ -1286,6 +1303,21 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
           const queueIndex = queue.findIndex(q => q.id === activeItem!.id) + 1;
           const postedCount = queue.filter(q => q.status === 'POSTED').length;
+
+          // Find upcoming unposted queue items (to match and select in "Add groups" modal)
+          const upcomingQueueItems = queue
+            .filter(item => item.id !== activeItem!.id && (item.status === 'READY' || item.status === 'PENDING'))
+            .slice(0, 30)
+            .map(item => ({
+              id: item.id,
+              groupId: item.groupId,
+              groupName: item.groupName,
+              groupUrl: item.groupUrl,
+            }));
+
+          const settings = await getSettings();
+          const multiGroupBatchSize = settings?.queue?.multiGroupBatchSize || 9;
+
           const payload: ActivePostTabPayload = {
             queueItem: activeItem,
             group,
@@ -1299,6 +1331,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             isGroupMatch,
             expectedGroupName: group ? group.name : 'Expected Group',
             expectedGroupUrl: group ? group.url : '',
+            upcomingQueueItems,
+            multiGroupBatchSize,
           };
 
           sendResponse({ success: true, payload });
