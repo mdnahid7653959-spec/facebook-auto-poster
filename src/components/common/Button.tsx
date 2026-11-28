@@ -3,7 +3,7 @@ import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'success' | 'ghost';
+  variant?: 'primary' | 'accent' | 'secondary' | 'outline' | 'danger' | 'success' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   icon?: React.ReactNode;
@@ -19,21 +19,23 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none';
+  const baseStyles =
+    'inline-flex items-center justify-center font-medium rounded-lg transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-surface-bg disabled:opacity-45 disabled:cursor-not-allowed select-none active:scale-[0.98]';
 
   const sizeStyles = {
-    sm: 'text-xs px-2.5 py-1.5 gap-1.5',
-    md: 'text-sm px-4 py-2 gap-2',
-    lg: 'text-base px-5 py-2.5 gap-2.5',
+    sm: 'h-8 text-xs px-3 gap-1.5',
+    md: 'h-9 text-[13px] px-4 gap-2',
+    lg: 'h-10 text-sm px-5 gap-2',
   };
 
   const variantStyles = {
-    primary: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow focus:ring-indigo-500 ring-offset-slate-900',
-    secondary: 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 focus:ring-slate-500 ring-offset-slate-900',
-    outline: 'border border-slate-600 hover:border-slate-500 text-slate-300 hover:text-white bg-transparent focus:ring-slate-400',
-    danger: 'bg-red-600 hover:bg-red-700 text-white shadow-sm focus:ring-red-500 ring-offset-slate-900',
-    success: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm focus:ring-emerald-500 ring-offset-slate-900',
-    ghost: 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 focus:ring-slate-600',
+    primary: 'bg-ink-primary hover:bg-white text-surface-bg shadow-highlight',
+    accent: 'bg-accent hover:bg-accent-hover text-white shadow-highlight',
+    secondary: 'bg-surface-raised hover:bg-surface-hover text-ink-primary border border-hairline',
+    outline: 'border border-hairline-strong hover:bg-surface-raised text-ink-secondary hover:text-ink-primary bg-transparent',
+    danger: 'bg-semantic-negative/15 hover:bg-semantic-negative/25 text-semantic-negative border border-semantic-negative/30',
+    success: 'bg-semantic-positive/15 hover:bg-semantic-positive/25 text-semantic-positive border border-semantic-positive/30',
+    ghost: 'text-ink-secondary hover:text-ink-primary hover:bg-surface-raised',
   };
 
   return (
@@ -43,12 +45,12 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {isLoading ? (
-        <svg className="animate-spin h-4 w-4 text-current" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+        <svg className="animate-spin h-3.5 w-3.5 text-current" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+          <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
         </svg>
       ) : icon ? (
-        <span className="flex-shrink-0">{icon}</span>
+        <span className="flex-shrink-0 flex items-center">{icon}</span>
       ) : null}
       <span>{children}</span>
     </button>

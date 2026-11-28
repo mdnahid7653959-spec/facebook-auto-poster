@@ -8,19 +8,13 @@ import { Card } from '../common/Card';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import {
-  Users,
-  CheckSquare,
   ListOrdered,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
   Play,
   Pause,
   Square,
   ExternalLink,
   Compass,
   ArrowRight,
-  Sparkles,
   PenSquare,
 } from 'lucide-react';
 import { TabType } from '../layout/Sidebar';
@@ -61,7 +55,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     getFacebookAccount().then(setAccount);
   }, []);
 
-  // Current active queue item details
   const activeItem = queueState.currentItemId
     ? queue.find(q => q.id === queueState.currentItemId)
     : null;
@@ -69,290 +62,447 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const activePost = activeItem ? posts.find(p => p.id === activeItem.postId) : null;
   const activeIndex = activeItem ? queue.findIndex(q => q.id === activeItem.id) + 1 : 0;
 
-  // Real metric counters
   const totalGroups = groups.length;
   const totalSelected = groups.filter(g => g.selected).length;
+  const selectedShare = totalGroups > 0 ? Math.round((totalSelected / totalGroups) * 100) : 0;
   const totalQueueItems = queue.length;
 
-  // Calculate posted today
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const postedToday = history.filter(
     h => h.status === 'POSTED' && h.postedAt >= startOfDay.getTime()
   ).length;
+  const totalPostedHistory = history.filter(h => h.status === 'POSTED').length;
 
   const totalPending = queue.filter(q => q.status === 'PENDING' || q.status === 'READY').length;
-  const totalFailed = queueStats.failed + history.filter(h => h.status === 'FAILED').length;
+  const totalFailed = queueStats.failed;
+
+  // Queue distribution percentages for the single proportional stacked bar
+  const qTotal = queueStats.total || 0;
+  const postedPct = qTotal > 0 ? (queueStats.posted / qTotal) * 100 : 0;
+  const readyPct = qTotal > 0 ? ((queueStats.ready + queueStats.pending) / qTotal) * 100 : 0;
+  const skippedPct = qTotal > 0 ? (queueStats.skipped / qTotal) * 100 : 0;
+  const failedPct = qTotal > 0 ? (queueStats.failed / qTotal) * 100 : 0;
+
+  const upcomingItems = queue
+    .filter(q => q.status === 'READY' || q.status === 'PENDING' || q.status === 'IN_PROGRESS' || q.status === 'WAITING_FOR_USER')
+    .slice(0, 5);
+
+  const recentHistory = history.slice(0, 6);
 
   return (
-    <div className="space-y-6 pb-20">
-      {/* Top Banner with Quick Actions */}
-      <div className="bg-gradient-to-r from-indigo-900/50 via-slate-900 to-slate-900 border border-indigo-500/20 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">
-              {account?.name ? `Connected: ${account.name}` : 'Facebook Group Posting Assistant'}
-            </span>
-            {account?.name && <Badge variant="success" size="sm">Active Account</Badge>}
-          </div>
-          <h1 className="text-2xl font-extrabold text-white mt-1">Dashboard</h1>
-          <p className="text-sm text-slate-300 mt-1 max-w-xl">
-            Human-in-the-loop workflow. Select joined Facebook groups, prepare post copy and media, and post sequentially with zero spam risk.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="primary"
-            size="md"
-            icon={<Compass size={16} />}
-            onClick={() => onNavigateTab('groups')}
-            className="bg-indigo-600 hover:bg-indigo-500 font-bold"
-          >
-            My Facebook Groups
-          </Button>
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<PenSquare size={16} />}
-            onClick={() => onNavigateTab('composer')}
-          >
-            Create Post
-          </Button>
-        </div>
-      </div>
-
-      {/* 6 Top Metric Cards Required by User */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {/* 1. My Groups */}
-        <div onClick={() => onNavigateTab('groups')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">My Groups</span>
-              <Users size={16} className="text-indigo-400" />
+    <div className="space-y-6 pb-16">
+      {/* Account & Action Header Strip */}
+      <Card bodyClassName="p-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-xs text-ink-secondary">
+              <span
+                className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                  account?.name ? 'bg-semantic-positive' : 'bg-ink-muted'
+                }`}
+              />
+              <span className="truncate">
+                {account?.name ? `Account: ${account.name}` : 'No Facebook session detected'}
+              </span>
+              {queueState.isRunning && (
+                <Badge variant={queueState.isPaused ? 'warning' : 'success'} size="sm">
+                  {queueState.isPaused ? 'Paused' : 'Dispatching'}
+                </Badge>
+              )}
             </div>
-            <div className="text-2xl font-black text-white">{totalGroups}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Available in account</div>
-          </Card>
-        </div>
-
-        {/* 2. Selected */}
-        <div onClick={() => onNavigateTab('groups')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Selected</span>
-              <CheckSquare size={16} className="text-blue-400" />
-            </div>
-            <div className="text-2xl font-black text-blue-400">{totalSelected}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Marked for posting</div>
-          </Card>
-        </div>
-
-        {/* 3. Queue Items */}
-        <div onClick={() => onNavigateTab('queue')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Queue Items</span>
-              <ListOrdered size={16} className="text-purple-400" />
-            </div>
-            <div className="text-2xl font-black text-purple-400">{totalQueueItems}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Total in active queue</div>
-          </Card>
-        </div>
-
-        {/* 4. Posted Today */}
-        <div onClick={() => onNavigateTab('history')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Posted Today</span>
-              <CheckCircle2 size={16} className="text-emerald-400" />
-            </div>
-            <div className="text-2xl font-black text-emerald-400">{postedToday}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Confirmed posts</div>
-          </Card>
-        </div>
-
-        {/* 5. Pending */}
-        <div onClick={() => onNavigateTab('queue')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Pending</span>
-              <Clock size={16} className="text-amber-400" />
-            </div>
-            <div className="text-2xl font-black text-amber-400">{totalPending}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Awaiting review</div>
-          </Card>
-        </div>
-
-        {/* 6. Failed */}
-        <div onClick={() => onNavigateTab('history')} className="cursor-pointer">
-          <Card className="p-4 bg-slate-900/80 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Failed</span>
-              <AlertTriangle size={16} className="text-rose-400" />
-            </div>
-            <div className="text-2xl font-black text-rose-400">{totalFailed}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Errors or skipped</div>
-          </Card>
-        </div>
-      </div>
-
-      {/* Current Posting Session Section */}
-      <Card className="p-6 border-indigo-500/30 bg-gradient-to-b from-slate-900 to-slate-950 shadow-lg space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <span className={`w-3 h-3 rounded-full ${
-              queueState.isRunning
-                ? queueState.isPaused ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400 animate-ping'
-                : 'bg-slate-600'
-            }`} />
-            <h3 className="text-base font-bold text-white tracking-wide">
-              Current Posting Session
-            </h3>
+            <h1 className="text-xl font-medium text-ink-primary leading-7">
+              Sequential posting workspace
+            </h1>
+            <p className="text-[13px] text-ink-secondary max-w-2xl leading-5">
+              Select joined Facebook groups, compose a listing, and step through the queue with manual confirmation.
+            </p>
           </div>
 
-          <div>
-            {queueState.isRunning ? (
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<Compass size={16} strokeWidth={1.5} />}
+              onClick={() => onNavigateTab('groups')}
+            >
+              My groups
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              icon={<PenSquare size={16} strokeWidth={1.5} />}
+              onClick={() => onNavigateTab('composer')}
+            >
+              Create post
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* 4 Compact Stat Cards — Numbers, Label, and Comparison */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigateTab('groups')}
+          className="text-left bg-surface-card hover:bg-surface-raised border border-hairline rounded-xl p-4 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+        >
+          <div className="text-xs text-ink-secondary">My groups</div>
+          <div className="text-[28px] leading-8 font-medium text-ink-primary tabular-nums mt-2">
+            {totalGroups}
+          </div>
+          <div className="text-xs text-ink-muted mt-2 tabular-nums">
+            {totalGroups === 0 ? 'Sync from Facebook to load' : `${posts.length} saved drafts`}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('groups')}
+          className="text-left bg-surface-card hover:bg-surface-raised border border-hairline rounded-xl p-4 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+        >
+          <div className="text-xs text-ink-secondary">Selected targets</div>
+          <div className="text-[28px] leading-8 font-medium text-accent-text tabular-nums mt-2">
+            {totalSelected}
+          </div>
+          <div className="text-xs text-ink-muted mt-2 tabular-nums">
+            {totalGroups > 0 ? `${selectedShare}% of saved groups` : '0% of saved groups'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('queue')}
+          className="text-left bg-surface-card hover:bg-surface-raised border border-hairline rounded-xl p-4 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+        >
+          <div className="text-xs text-ink-secondary">Queue items</div>
+          <div className="text-[28px] leading-8 font-medium text-ink-primary tabular-nums mt-2">
+            {totalQueueItems}
+          </div>
+          <div className="text-xs text-ink-muted mt-2 tabular-nums">
+            {totalPending} waiting · {totalFailed} failed
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('history')}
+          className="text-left bg-surface-card hover:bg-surface-raised border border-hairline rounded-xl p-4 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+        >
+          <div className="text-xs text-ink-secondary">Posted today</div>
+          <div className="text-[28px] leading-8 font-medium text-semantic-positive tabular-nums mt-2">
+            {postedToday}
+          </div>
+          <div className="text-xs text-ink-muted mt-2 tabular-nums">
+            {totalPostedHistory} confirmed all time
+          </div>
+        </button>
+      </div>
+
+      {/* Asymmetric 2-Column Split: Dispatch Session & Queue Breakdown (8) + Recent Activity Ledger (4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Current Dispatch Session & Queue Breakdown */}
+        <Card
+          className="lg:col-span-8"
+          title="Current posting session"
+          subtitle={
+            queueState.isRunning
+              ? `Item ${activeIndex} of ${queue.length} in active dispatch`
+              : totalQueueItems > 0
+              ? `${totalPending} queued groups ready to open`
+              : 'Idle dispatch desk'
+          }
+          headerAction={
+            queueState.isRunning ? (
               queueState.isPaused ? (
-                <Badge variant="warning" size="md">Session Paused</Badge>
+                <Badge variant="warning" size="sm">Paused</Badge>
               ) : (
-                <Badge variant="success" size="md">Active Session</Badge>
+                <Badge variant="success" size="sm">Active</Badge>
               )
             ) : (
-              <Badge variant="default" size="md">No Active Session</Badge>
-            )}
-          </div>
-        </div>
+              <Badge variant="default" size="sm" dot={false}>Idle</Badge>
+            )
+          }
+        >
+          <div className="space-y-5">
+            {activeGroup ? (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-surface-bg border border-hairline">
+                  <div className="min-w-0">
+                    <div className="text-xs text-ink-muted">Current target group</div>
+                    <div className="text-base font-medium text-ink-primary mt-1 truncate">
+                      {activeGroup.name}
+                    </div>
+                    <div className="text-xs font-mono text-ink-muted truncate mt-1">
+                      {activeGroup.url}
+                    </div>
+                    {activePost && (
+                      <div className="text-xs text-ink-secondary mt-2 truncate">
+                        Post: <span className="text-ink-primary">{activePost.title}</span>
+                      </div>
+                    )}
+                  </div>
 
-        {activeGroup ? (
-          <div className="space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl bg-slate-900 border border-slate-800">
-              <div>
-                <div className="text-xs font-semibold text-indigo-400 uppercase tracking-wider">
-                  Current Target Group
-                </div>
-                <div className="text-lg font-bold text-white mt-0.5">
-                  {activeGroup.name}
-                </div>
-                <div className="text-xs text-slate-400 truncate mt-0.5">
-                  URL: <span className="text-slate-300">{activeGroup.url}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <div className="text-xs text-slate-400 font-medium">Session Progress</div>
-                  <div className="text-2xl font-black text-white">
-                    {activeIndex} <span className="text-sm font-normal text-slate-400">/ {queue.length}</span>
+                  <div className="flex items-center gap-4 flex-shrink-0">
+                    <div className="text-right">
+                      <div className="text-xs text-ink-muted">Progress</div>
+                      <div className="text-xl font-medium font-mono text-ink-primary tabular-nums mt-0.5">
+                        {String(activeIndex).padStart(2, '0')}
+                        <span className="text-xs text-ink-muted font-normal">
+                          {' '}/ {String(queue.length).padStart(2, '0')}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-14 h-14 rounded-xl bg-surface-raised border border-hairline flex items-center justify-center font-mono font-medium text-accent-text text-sm tabular-nums">
+                      {Math.round((activeIndex / (queue.length || 1)) * 100)}%
+                    </div>
                   </div>
                 </div>
 
-                <div className="w-16 h-16 rounded-xl bg-indigo-950/60 border border-indigo-500/30 flex items-center justify-center font-mono font-bold text-indigo-300 text-lg">
-                  {Math.round((activeIndex / (queue.length || 1)) * 100)}%
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="accent"
+                    size="md"
+                    icon={<ExternalLink size={15} strokeWidth={1.5} />}
+                    onClick={() => onOpenGroupUrl(activeGroup.url)}
+                  >
+                    Open current group
+                  </Button>
+
+                  {queueState.isRunning && !queueState.isPaused && (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      icon={<Pause size={15} strokeWidth={1.5} />}
+                      onClick={onPauseQueue}
+                    >
+                      Pause session
+                    </Button>
+                  )}
+
+                  {queueState.isRunning && queueState.isPaused && (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      icon={<Play size={15} strokeWidth={1.5} />}
+                      onClick={onResumeQueue}
+                    >
+                      Resume session
+                    </Button>
+                  )}
+
+                  {queueState.isRunning && (
+                    <Button
+                      variant="danger"
+                      size="md"
+                      icon={<Square size={15} strokeWidth={1.5} />}
+                      onClick={onStopQueue}
+                    >
+                      Stop session
+                    </Button>
+                  )}
                 </div>
+              </div>
+            ) : (
+              <div className="p-6 rounded-xl bg-surface-bg border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="text-sm font-medium text-ink-primary">No active session</div>
+                  <p className="text-xs text-ink-secondary leading-5 max-w-md">
+                    {totalQueueItems > 0
+                      ? `${totalQueueItems} items are waiting in the queue. Start the session to open groups sequentially.`
+                      : totalSelected > 0
+                      ? `${totalSelected} groups selected. Create a post in the composer to build your queue.`
+                      : totalGroups > 0
+                      ? 'Select target groups to prepare a posting session.'
+                      : 'Discover your joined Facebook groups or import links to begin.'}
+                  </p>
+                </div>
+
+                <div className="flex-shrink-0">
+                  {totalQueueItems > 0 ? (
+                    <Button
+                      variant="accent"
+                      size="md"
+                      icon={<Play size={15} strokeWidth={1.5} />}
+                      onClick={onStartQueue}
+                    >
+                      Start session ({totalQueueItems})
+                    </Button>
+                  ) : totalSelected > 0 ? (
+                    <Button
+                      variant="accent"
+                      size="md"
+                      icon={<ArrowRight size={15} strokeWidth={1.5} />}
+                      onClick={() => onNavigateTab('composer')}
+                    >
+                      Open composer ({totalSelected})
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      icon={<Compass size={15} strokeWidth={1.5} />}
+                      onClick={() => onNavigateTab('groups')}
+                    >
+                      {totalGroups > 0 ? 'Select groups' : 'Discover groups'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Queue Distribution Proportional Bar */}
+            <div className="space-y-2.5 pt-2 border-t border-hairline">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-ink-secondary">Queue distribution</span>
+                <span className="font-mono text-ink-muted tabular-nums">
+                  {qTotal} total
+                </span>
+              </div>
+
+              <div className="h-2 w-full rounded-full bg-surface-bg border border-hairline overflow-hidden flex">
+                {qTotal > 0 ? (
+                  <>
+                    {postedPct > 0 && (
+                      <div style={{ width: `${postedPct}%` }} className="bg-semantic-positive h-full" />
+                    )}
+                    {readyPct > 0 && (
+                      <div style={{ width: `${readyPct}%` }} className="bg-accent-soft h-full" />
+                    )}
+                    {skippedPct > 0 && (
+                      <div style={{ width: `${skippedPct}%` }} className="bg-ink-muted h-full" />
+                    )}
+                    {failedPct > 0 && (
+                      <div style={{ width: `${failedPct}%` }} className="bg-semantic-negative h-full" />
+                    )}
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-surface-raised/60" />
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs text-ink-secondary tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-semantic-positive" />
+                  <span>Posted {queueStats.posted}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-accent-soft" />
+                  <span>Waiting {queueStats.ready + queueStats.pending}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-ink-muted" />
+                  <span>Skipped {queueStats.skipped}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-semantic-negative" />
+                  <span>Failed {queueStats.failed}</span>
+                </span>
               </div>
             </div>
 
-            {/* Session Controls Required by User */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="primary"
-                size="md"
-                icon={<ExternalLink size={16} />}
-                onClick={() => onOpenGroupUrl(activeGroup.url)}
-                className="bg-indigo-600 hover:bg-indigo-500 font-bold"
-              >
-                Open Current Group
-              </Button>
-
-              {queueState.isRunning && !queueState.isPaused && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  icon={<Pause size={16} />}
-                  onClick={onPauseQueue}
-                >
-                  Pause Session
-                </Button>
-              )}
-
-              {queueState.isRunning && queueState.isPaused && (
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon={<Play size={16} />}
-                  onClick={onResumeQueue}
-                  className="bg-emerald-600 hover:bg-emerald-500"
-                >
-                  Resume Session
-                </Button>
-              )}
-
-              {queueState.isRunning && (
-                <Button
-                  variant="danger"
-                  size="md"
-                  icon={<Square size={16} />}
-                  onClick={onStopQueue}
-                >
-                  Stop Session
-                </Button>
-              )}
-            </div>
+            {/* Upcoming Sequential Queue Rail */}
+            {upcomingItems.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-hairline">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-ink-secondary">Next in dispatch rail</span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('queue')}
+                    className="text-accent-text hover:underline font-medium"
+                  >
+                    View full queue
+                  </button>
+                </div>
+                <div className="divide-y divide-hairline border border-hairline rounded-xl bg-surface-bg overflow-hidden">
+                  {upcomingItems.map((item, idx) => {
+                    const grp = groups.find(g => g.id === item.groupId);
+                    const isCurrent = item.id === queueState.currentItemId;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`h-10 px-3 flex items-center justify-between gap-3 text-xs ${
+                          isCurrent ? 'bg-accent/10' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="font-mono text-[11px] text-ink-muted tabular-nums w-5 flex-shrink-0">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="text-ink-primary truncate">
+                            {grp?.name || item.groupName || 'Facebook group'}
+                          </span>
+                        </div>
+                        <Badge status={item.status} size="sm">
+                          {item.status === 'IN_PROGRESS' ? 'Active' : item.status.toLowerCase()}
+                        </Badge>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="p-8 text-center rounded-xl bg-slate-900/40 border border-slate-800/80 space-y-4">
-            <ListOrdered size={36} className="mx-auto text-slate-600" />
-            <div>
-              <h4 className="text-base font-semibold text-white">Ready to Start a Posting Session?</h4>
-              <p className="text-xs text-slate-400 max-w-md mx-auto mt-1">
-                {totalQueueItems > 0
-                  ? `You have ${totalQueueItems} items waiting in the queue. Start the session to open groups sequentially.`
-                  : totalSelected > 0
-                  ? `You have ${totalSelected} groups selected. Create a post in the Composer to build your queue.`
-                  : totalGroups > 0
-                  ? `Select groups from your list to prepare a posting session.`
-                  : `First, discover the Facebook groups available to your logged-in Facebook account.`}
+        </Card>
+
+        {/* Right: Narrow Recent Activity Ledger */}
+        <Card
+          className="lg:col-span-4"
+          title="Recent activity"
+          subtitle="Confirmed and skipped dispatches"
+          headerAction={
+            history.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('history')}
+                className="text-xs text-accent-text hover:underline font-medium"
+              >
+                All
+              </button>
+            ) : null
+          }
+          noPadding
+        >
+          {recentHistory.length === 0 ? (
+            <div className="p-8 text-center space-y-2">
+              <ListOrdered size={24} strokeWidth={1.5} className="mx-auto text-ink-muted" />
+              <div className="text-xs font-medium text-ink-primary">No dispatches logged</div>
+              <p className="text-xs text-ink-muted">
+                Confirmed group posts appear here with timestamps
               </p>
             </div>
-
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
-              {totalQueueItems > 0 ? (
-                <Button
-                  variant="primary"
-                  size="lg"
-                  icon={<Play size={18} />}
-                  onClick={onStartQueue}
-                  className="bg-emerald-600 hover:bg-emerald-500 font-bold px-6"
-                >
-                  Start Posting Session ({totalQueueItems} Items)
-                </Button>
-              ) : totalSelected > 0 ? (
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon={<ArrowRight size={16} />}
-                  onClick={() => onNavigateTab('composer')}
-                  className="bg-emerald-600 hover:bg-emerald-500 font-bold"
-                >
-                  Proceed to Composer with {totalSelected} Groups
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon={<Compass size={16} />}
-                  onClick={() => onNavigateTab('groups')}
-                  className="bg-indigo-600 hover:bg-indigo-500 font-bold"
-                >
-                  {totalGroups > 0 ? 'Select Groups in My Facebook Groups' : 'Discover My Facebook Groups'}
-                </Button>
-              )}
+          ) : (
+            <div className="divide-y divide-hairline">
+              {recentHistory.map(item => (
+                <div key={item.id} className="px-5 py-3 flex items-start justify-between gap-3 hover:bg-surface-raised/50 transition-colors duration-150">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${
+                        item.status === 'POSTED'
+                          ? 'bg-semantic-positive'
+                          : item.status === 'FAILED'
+                          ? 'bg-semantic-negative'
+                          : 'bg-ink-muted'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-ink-primary truncate" title={item.groupName}>
+                        {item.groupName}
+                      </div>
+                      <div className="text-[11px] text-ink-muted truncate mt-0.5" title={item.postTitle}>
+                        {item.postTitle}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-mono text-ink-muted tabular-nums flex-shrink-0">
+                    {formatTime(item.postedAt)}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
+      </div>
     </div>
   );
 };

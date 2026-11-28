@@ -7,6 +7,7 @@ export interface BadgeProps {
   variant?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple';
   status?: string;
   size?: 'sm' | 'md';
+  dot?: boolean;
   className?: string;
 }
 
@@ -15,6 +16,7 @@ export const Badge: React.FC<BadgeProps> = ({
   variant = 'default',
   status,
   size = 'md',
+  dot = true,
   className,
 }) => {
   let resolvedVariant = variant;
@@ -29,31 +31,31 @@ export const Badge: React.FC<BadgeProps> = ({
   }
 
   const variantStyles = {
-    default: 'bg-slate-800 text-slate-300 border-slate-700',
-    success: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-    warning: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-    danger: 'bg-red-500/10 text-red-400 border-red-500/30',
-    info: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
-    purple: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
+    default: 'bg-surface-raised text-ink-secondary border-hairline',
+    success: 'bg-semantic-positive/10 text-semantic-positive border-semantic-positive/25',
+    warning: 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/25',
+    danger: 'bg-semantic-negative/10 text-semantic-negative border-semantic-negative/25',
+    info: 'bg-accent/15 text-accent-text border-accent-soft/30',
+    purple: 'bg-accent/15 text-accent-text border-accent-soft/30',
   };
 
   const sizeStyles = {
-    sm: 'text-[11px] px-2 py-0.5',
-    md: 'text-xs px-2.5 py-1',
+    sm: 'text-[11px] leading-4 px-2 py-0.5',
+    md: 'text-xs leading-4 px-2.5 py-1',
   };
 
   return (
     <span
       className={twMerge(
         clsx(
-          'inline-flex items-center gap-1 font-medium rounded-full border',
+          'inline-flex items-center gap-1.5 font-medium rounded-md border tabular-nums',
           variantStyles[resolvedVariant],
           sizeStyles[size],
           className
         )
       )}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+      {dot && <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 flex-shrink-0" />}
       {children}
     </span>
   );

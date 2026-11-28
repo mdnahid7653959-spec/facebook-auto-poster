@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Group } from '../../types/group';
 import { Post, PostTemplate } from '../../types/post';
-import { QueueItem, QueueState, QueueStatistics } from '../../types/queue';
+import { QueueItem, QueueState } from '../../types/queue';
 import { HistoryRecord } from '../../types/history';
 import { LogEntry } from '../../types/log';
 import { AppSettings } from '../../types/settings';
@@ -12,7 +12,6 @@ import {
   saveGroup,
   deleteGroup,
   getPosts,
-  setPosts,
   savePost,
   deletePost,
   getTemplates,
@@ -55,7 +54,6 @@ const DashboardContent: React.FC = () => {
 
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
 
-  // Application Data Stores (Real stored data)
   const [groups, setGroupsState] = useState<Group[]>([]);
   const [posts, setPostsState] = useState<Post[]>([]);
   const [templates, setTemplatesState] = useState<PostTemplate[]>([]);
@@ -68,7 +66,6 @@ const DashboardContent: React.FC = () => {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [activeComposerPostId, setActiveComposerPostId] = useState<string>('');
 
-  // Load all data from storage
   const loadAllData = useCallback(async () => {
     try {
       const [g, p, t, q, qs, h, l, s] = await Promise.all([
@@ -91,7 +88,6 @@ const DashboardContent: React.FC = () => {
       setLogsState(l);
       setSettingsState(s);
 
-      // Check first-time onboarding
       if (!s.hasCompletedOnboarding && g.length === 0) {
         setIsOnboardingOpen(true);
       }
@@ -103,7 +99,6 @@ const DashboardContent: React.FC = () => {
   useEffect(() => {
     loadAllData();
 
-    // Listen for storage changes across popup or background
     if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
       const listener = () => {
         loadAllData();
@@ -113,11 +108,9 @@ const DashboardContent: React.FC = () => {
     }
   }, [loadAllData]);
 
-  // Statistics
   const queueStats = calculateQueueStats(queue);
   const selectedGroupIds = groups.filter(g => g.selected).map(g => g.id);
 
-  // Background runtime messaging dispatcher
   const sendBackgroundMessage = (type: string, payload?: unknown) => {
     if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
       chrome.runtime.sendMessage({ type, payload }, () => {
@@ -128,7 +121,6 @@ const DashboardContent: React.FC = () => {
     }
   };
 
-  // Queue actions
   const handleStartQueue = () => sendBackgroundMessage('START_QUEUE');
   const handlePauseQueue = () => sendBackgroundMessage('PAUSE_QUEUE');
   const handleResumeQueue = () => sendBackgroundMessage('RESUME_QUEUE');
@@ -145,7 +137,6 @@ const DashboardContent: React.FC = () => {
     }
   };
 
-  // Group actions
   const handleSaveGroup = async (group: Group) => {
     await saveGroup(group);
     await loadAllData();
@@ -163,7 +154,6 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // Post actions
   const handleSavePost = async (post: Post) => {
     await savePost(post);
     await loadAllData();
@@ -174,7 +164,6 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // Template actions
   const handleSaveTemplate = async (tpl: PostTemplate) => {
     await saveTemplate(tpl);
     await loadAllData();
@@ -185,7 +174,6 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // Queue item ordering & modifications
   const handleMoveQueueItem = async (id: string, direction: 'UP' | 'DOWN') => {
     await moveQueueItem(id, direction);
     await loadAllData();
@@ -202,7 +190,7 @@ const DashboardContent: React.FC = () => {
   const handleClearCompletedQueue = async () => {
     await clearCompletedQueue();
     await loadAllData();
-    toast.info('Completed and skipped items cleared from queue');
+    toast.info('Completed and skipped items cleared');
   };
 
   const handleCreateBatchQueue = async (groupIds: string[], postId: string) => {
@@ -210,7 +198,6 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // History & logs
   const handleClearHistory = async () => {
     await clearHistory();
     await loadAllData();
@@ -221,7 +208,6 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // Settings
   const handleSaveSettings = async (partial: Partial<AppSettings>) => {
     await updateSettings(partial);
     await loadAllData();
@@ -232,52 +218,50 @@ const DashboardContent: React.FC = () => {
     await loadAllData();
   };
 
-  // Transition from Groups selection to Composer
   const handleProceedToComposer = (selectedIds: string[]) => {
     if (selectedIds.length === 0) {
-      toast.warning('Please select at least one group first.');
+      toast.warning('Select at least one group first');
       return;
     }
     setCurrentTab('composer');
   };
 
-  // Title & description for current tab
   const tabTitles: Record<TabType, { title: string; description: string }> = {
     dashboard: {
-      title: 'Workflow Dashboard',
-      description: 'Account overview, session metrics, active group status, and quick shortcuts.',
+      title: 'Dashboard',
+      description: 'Session dispatch status, group readiness, and recent activity',
     },
     groups: {
-      title: 'My Facebook Groups',
-      description: 'Discover joined groups from your active Facebook account, select groups, and organize categories.',
+      title: 'My groups',
+      description: 'Discover joined Facebook groups, filter categories, and select targets',
     },
     composer: {
-      title: 'Create Post',
-      description: 'Compose captions, upload and reorder media, preview listings, and build your posting queue.',
+      title: 'Create post',
+      description: 'Compose formatted captions, attach media, and prepare your posting queue',
     },
     queue: {
-      title: 'Posting Queue',
-      description: 'Sequential human-in-the-loop posting session with step-by-step review and wrong-group protection.',
+      title: 'Posting queue',
+      description: 'Sequential human-in-the-loop session with step-by-step group verification',
     },
     history: {
       title: 'History',
-      description: 'Permanent log of all user-confirmed group posts and timestamps.',
+      description: 'Record of confirmed, skipped, and failed group dispatches',
     },
     ai: {
-      title: 'AI Writer',
-      description: 'Craft high-converting copy in Bangla, Banglish, or English via OpenAI, Gemini, or Custom API.',
+      title: 'AI writer',
+      description: 'Draft listing copy in Bangla, Banglish, or English via your configured model',
     },
     templates: {
       title: 'Templates',
-      description: 'Custom message layouts with dynamic tags like {product_name}, {price}, and {location}.',
+      description: 'Reusable post layouts with placeholders like {product_name} and {price}',
     },
     logs: {
       title: 'Logs',
-      description: 'Real-time diagnostic stream for background workers and Facebook content script handshakes.',
+      description: 'Diagnostic stream for background workers and Facebook page handshakes',
     },
     settings: {
       title: 'Settings',
-      description: 'AI endpoints, safe pacing intervals, and database management.',
+      description: 'AI provider credentials, pacing intervals, and local backup management',
     },
   };
 
@@ -295,8 +279,7 @@ const DashboardContent: React.FC = () => {
       onResumeQueue={handleResumeQueue}
       onOpenOnboarding={() => setIsOnboardingOpen(true)}
       onLoadDemoData={async () => {
-        // Safe demo loader if explicitly requested
-        toast.info('Please use "Discover My Facebook Groups" with your logged-in Facebook account.');
+        toast.info('Use "Discover groups" in My groups with your signed-in Facebook tab');
       }}
     >
       {currentTab === 'dashboard' && (
@@ -411,7 +394,6 @@ const DashboardContent: React.FC = () => {
         />
       )}
 
-      {/* Onboarding Wizard */}
       <OnboardingModal
         isOpen={isOnboardingOpen}
         onClose={async () => {

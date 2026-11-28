@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "446d101945777d1eb96fe103caf69c0d52e85236",
-  "shortSha": "446d101",
-  "message": "fix: resolve PC desktop Facebook composer detection and React 18 event dispatching",
-  "commitDate": "2026-11-11T15:26:11+06:00",
-  "builtAt": "2026-11-11T09:39:42.818Z"
+  "commitSha": "33b84ad5f000c0e7f880c3543f8e8b64650f67dc",
+  "shortSha": "33b84ad",
+  "message": "resilient bulk group import",
+  "commitDate": "2026-11-28T08:05:14.875Z",
+  "builtAt": "2026-11-28T08:05:47.634Z"
 }

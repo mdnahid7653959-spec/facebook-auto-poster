@@ -7,6 +7,7 @@ import {
   setGroups,
   clearAllGroups,
   getPosts,
+  setPosts,
   getTemplates,
   getSettings,
   updateSettings,
@@ -39,6 +40,7 @@ import {
 } from '../services/facebook/discovery-manager';
 import { RuntimeMessage, ActivePostTabPayload, GroupDiscoveryResultPayload } from '../types/messages';
 import { DiscoveryProgress, Group } from '../types/group';
+import { Post } from '../types/post';
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES } from '../utils/constants';
 
 console.log('[AGP:Background] Service Worker starting with Group Discovery...');
@@ -161,6 +163,36 @@ async function runPacingDelay(delaySeconds: number): Promise<void> {
 // Track dedicated automation window and tab with local storage persistence across service worker lifecycles
 let activePostingWindowId: number | null = null;
 let activePostingTabId: number | null = null;
+let cachedIsMobileBrowser: boolean | null = null;
+
+/**
+ * Detects mobile/Android browsers (Kiwi Browser, Lemur, Chrome Android) where
+ * desktop multi-window popups (`chrome.windows.create({ type: 'popup' })`) are unsupported or unreliable.
+ */
+async function isMobileBrowser(): Promise<boolean> {
+  if (cachedIsMobileBrowser !== null) return cachedIsMobileBrowser;
+  try {
+    if (typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '')) {
+      cachedIsMobileBrowser = true;
+      return true;
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime?.getPlatformInfo) {
+      const info = await new Promise<chrome.runtime.PlatformInfo | null>((resolve) => {
+        try {
+          chrome.runtime.getPlatformInfo((p) => resolve(p || null));
+        } catch {
+          resolve(null);
+        }
+      });
+      if (info?.os === 'android') {
+        cachedIsMobileBrowser = true;
+        return true;
+      }
+    }
+  } catch {}
+  cachedIsMobileBrowser = false;
+  return false;
+}
 
 async function getActivePostingWindowId(): Promise<number | null> {
   if (activePostingWindowId) return activePostingWindowId;
@@ -303,11 +335,11 @@ async function executeNextQueueItem(): Promise<void> {
   await updateItemStatus(nextItem.id, 'IN_PROGRESS');
 
   let tabId: number | undefined;
+  const mobileMode = await isMobileBrowser();
 
-  // 1. Check if our dedicated small automation window is still alive
+  const existingWinId = mobileMode ? null : await getActivePostingWindowId();
   let isWindowAlive = false;
-  const existingWinId = await getActivePostingWindowId();
-  if (existingWinId) {
+  if (existingWinId && !mobileMode && chrome.windows?.get) {
     try {
       const existingWin = await chrome.windows.get(existingWinId, { populate: true });
       if (existingWin && existingWin.id) {
@@ -320,43 +352,61 @@ async function executeNextQueueItem(): Promise<void> {
     }
   }
 
-  const validWinId = await getActivePostingWindowId();
-  if (isWindowAlive && validWinId) {
-    // Check if the tab inside our dedicated window is still alive
-    const existingTabId = await getActivePostingTabId();
-    if (existingTabId) {
-      try {
-        await chrome.tabs.update(existingTabId, { url: activeGroup.url, active: true });
-        tabId = existingTabId;
-        chrome.tabs.sendMessage(existingTabId, { type: 'AGP_NAVIGATE_TO_GROUP', url: activeGroup.url }).catch(() => {});
-        try {
-          await chrome.windows.update(validWinId, { focused: true });
-        } catch {}
-      } catch {
-        await setActivePostingTabId(null);
-      }
-    }
-
-    // If tab inside our dedicated window was closed, recreate it strictly inside this window
-    if (!tabId) {
-      try {
-        const newTab = await chrome.tabs.create({
-          windowId: validWinId,
-          url: activeGroup.url,
-          active: true,
+  // Reuse existing automation tab across both desktop popup window and mobile/Kiwi single-window tab mode
+  const existingTabId = await getActivePostingTabId();
+  if (existingTabId && (mobileMode || isWindowAlive)) {
+    try {
+      const tabInfo = await chrome.tabs.get(existingTabId);
+      if (tabInfo && tabInfo.id) {
+        // Persist expected item & activeTabId BEFORE triggering navigation so GET_ACTIVE_POST_FOR_TAB never races
+        tabId = tabInfo.id;
+        activePostingTabId = tabId;
+        const preState = await getQueueState();
+        await setQueueState({
+          ...preState,
+          isRunning: true,
+          isPaused: false,
+          currentItemId: nextItem.id,
+          activeTabId: tabId,
+          expectedGroupId: activeGroup.groupId || activeGroup.id,
+          expectedGroupName: activeGroup.name,
+          expectedGroupUrl: activeGroup.url,
+          currentGroupMatch: true,
         });
-        tabId = newTab.id;
-        await setActivePostingTabId(newTab.id ?? null);
-      } catch (tabErr) {
-        console.warn('[AGP:Worker] Failed to create tab inside automation window:', tabErr);
+
+        await chrome.tabs.update(tabId, { url: activeGroup.url, active: true });
+        // Wait for tab navigation and redirects (e.g. www -> m.facebook.com) to settle before notifying content script
+        await waitForTabReady(tabId, 12000);
+        chrome.tabs.sendMessage(tabId, { type: 'AGP_NAVIGATE_TO_GROUP', url: activeGroup.url }).catch(() => {});
+        if (isWindowAlive && existingWinId && chrome.windows?.update) {
+          try {
+            await chrome.windows.update(existingWinId, { focused: true });
+          } catch {}
+        }
       }
+    } catch {
+      await setActivePostingTabId(null);
     }
   }
 
-  // 2. If dedicated window does not exist or failed to open tab, create a new dedicated small popup window!
-  // NEVER use or hijack user's existing tabs in their normal browser window.
-  const currentWinId = await getActivePostingWindowId();
-  if (!tabId || !currentWinId) {
+  // If tab inside live desktop popup window was closed, recreate it inside that popup window
+  const validWinId = mobileMode ? null : await getActivePostingWindowId();
+  if (!tabId && isWindowAlive && validWinId) {
+    try {
+      const newTab = await chrome.tabs.create({
+        windowId: validWinId,
+        url: activeGroup.url,
+        active: true,
+      });
+      tabId = newTab.id;
+      await setActivePostingTabId(newTab.id ?? null);
+    } catch (tabErr) {
+      console.warn('[AGP:Worker] Failed to create tab inside automation window:', tabErr);
+    }
+  }
+
+  // Desktop only: create dedicated small popup window if none exists yet
+  if (!tabId && !mobileMode) {
     try {
       if (chrome.windows && chrome.windows.create) {
         const win = await chrome.windows.create({
@@ -368,10 +418,12 @@ async function executeNextQueueItem(): Promise<void> {
           left: 60,
           focused: true,
         });
-        await setActivePostingWindowId(win.id ?? null);
-        if (win.tabs && win.tabs.length > 0) {
+        if (win && win.type === 'popup' && win.id) {
+          await setActivePostingWindowId(win.id);
+        }
+        if (win?.tabs && win.tabs.length > 0) {
           tabId = win.tabs[0].id;
-        } else if (win.id) {
+        } else if (win?.id) {
           const winTabs = await chrome.tabs.query({ windowId: win.id });
           tabId = winTabs[0]?.id;
         }
@@ -382,12 +434,15 @@ async function executeNextQueueItem(): Promise<void> {
     }
   }
 
-  // Mobile / Kiwi Browser Fallback: If popup window creation is unsupported or failed, create a standard active tab
+  // Mobile / Kiwi Browser: open a single dedicated standard active tab (reused for remaining queue items)
   if (!tabId) {
     try {
       const fallbackTab = await chrome.tabs.create({ url: activeGroup.url, active: true });
       tabId = fallbackTab.id;
       await setActivePostingTabId(tabId ?? null);
+      if (tabId) {
+        await waitForTabReady(tabId, 12000);
+      }
     } catch (tabFallbackErr) {
       console.error('[AGP:Worker] Failed to create group tab:', tabFallbackErr);
     }
@@ -459,12 +514,38 @@ async function resolveDeterministicFacebookTab(): Promise<{ tab: chrome.tabs.Tab
   }
 }
 
-// Track active Facebook sync window
+// Track active Facebook sync window and tab
 let activeDiscoveryWindowId: number | null = null;
+let activeDiscoveryTabId: number | null = null;
+
+/**
+ * Waits until a tab settles on a loaded URL (resilient against www -> m.facebook.com redirects on Kiwi/mobile).
+ */
+async function waitForTabReady(tabId: number, timeoutMs = 15000): Promise<void> {
+  const startTime = Date.now();
+  let completedSeenAt = 0;
+  while (Date.now() - startTime < timeoutMs) {
+    try {
+      const t = await chrome.tabs.get(tabId);
+      if (t.status === 'complete') {
+        if (!completedSeenAt) {
+          completedSeenAt = Date.now();
+        } else if (Date.now() - completedSeenAt >= 450) {
+          return;
+        }
+      } else {
+        completedSeenAt = 0;
+      }
+    } catch {
+      return;
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
 
 /**
  * Executes Group Discovery on Facebook for the logged-in user using the Content Script engine.
- * Opens a small detached popup window, executes progressive scrolling sync, and closes the window when complete.
+ * Opens a dedicated popup window (desktop) or dedicated active tab (mobile/Kiwi), executes sync, and cleans up.
  */
 async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
   const initialProgress: DiscoveryProgress = {
@@ -474,87 +555,98 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
     duplicateCount: 0,
     errorCount: 0,
     outcome: 'PARTIAL',
-    message: 'Opening Facebook sync window...',
+    message: 'Opening Facebook sync tab...',
     lastDiscoveredAt: Date.now(),
   };
   await setDiscoveryProgress(initialProgress);
 
   let createdWindowId: number | null = null;
+  let createdTabId: number | null = null;
   let tabId: number | null = null;
 
   try {
     const discoveryUrl = 'https://www.facebook.com/groups/joins/?nav_source=tab';
-    
-    // Open in a dedicated small popup window (desktop) or standard tab (mobile Kiwi)
-    try {
-      if (chrome.windows && chrome.windows.create) {
-        const win = await chrome.windows.create({
-          url: discoveryUrl,
-          type: 'popup',
-          width: 500,
-          height: 680,
-          top: 80,
-          left: 80,
-          focused: true,
-        });
+    const mobileMode = await isMobileBrowser();
 
-        createdWindowId = win.id ?? null;
-        activeDiscoveryWindowId = createdWindowId;
+    // Open in a dedicated small popup window on desktop, or a standard active tab on Kiwi/Android mobile
+    if (!mobileMode) {
+      try {
+        if (chrome.windows && chrome.windows.create) {
+          const win = await chrome.windows.create({
+            url: discoveryUrl,
+            type: 'popup',
+            width: 500,
+            height: 680,
+            top: 80,
+            left: 80,
+            focused: true,
+          });
 
-        if (win.tabs && win.tabs.length > 0) {
-          tabId = win.tabs[0].id ?? null;
-        } else if (createdWindowId) {
-          const tabs = await chrome.tabs.query({ windowId: createdWindowId });
-          tabId = tabs[0]?.id ?? null;
+          if (win && win.type === 'popup' && win.id) {
+            createdWindowId = win.id;
+            activeDiscoveryWindowId = createdWindowId;
+          }
+
+          if (win?.tabs && win.tabs.length > 0) {
+            tabId = win.tabs[0].id ?? null;
+          } else if (createdWindowId) {
+            const tabs = await chrome.tabs.query({ windowId: createdWindowId });
+            tabId = tabs[0]?.id ?? null;
+          }
         }
+      } catch (winErr) {
+        console.warn('[AGP:Worker] Popup creation failed, falling back to tab (mobile/Kiwi):', winErr);
       }
-    } catch (winErr) {
-      console.warn('[AGP:Worker] Popup creation failed, falling back to tab (mobile/Kiwi):', winErr);
     }
 
-    // Mobile fallback if window popup is not supported
+    // Mobile / Kiwi fallback: create an active standard tab directly
     if (!tabId) {
       const fallbackTab = await chrome.tabs.create({ url: discoveryUrl, active: true });
       tabId = fallbackTab.id ?? null;
+      createdTabId = tabId;
+      activeDiscoveryTabId = tabId;
     }
 
     if (!tabId) {
       throw new Error('Failed to resolve Facebook tab for group sync.');
     }
 
-    console.log(`[AGP:Worker] Facebook popup window created (Win #${createdWindowId}, Tab #${tabId})`);
+    console.log(`[AGP:Worker] Facebook sync target ready (Win #${createdWindowId}, Tab #${tabId}, Mobile: ${mobileMode})`);
 
-    // 2. Wait for tab completion
-    const startTime = Date.now();
-    while (Date.now() - startTime < 15000) {
-      try {
-        const t = await chrome.tabs.get(tabId);
-        if (t.status === 'complete') break;
-      } catch {}
-      await new Promise(r => setTimeout(r, 200));
-    }
-
-    // 3. Wait for Facebook React DOM hydration
+    // 2. Wait for initial load and any mobile www -> m.facebook.com redirect to complete
+    await waitForTabReady(tabId, 16000);
     await new Promise(r => setTimeout(r, 400));
 
-    // 4. Ensure content script is ready
-    let isScriptReady: boolean = await new Promise(resolve => {
-      chrome.tabs.sendMessage(tabId!, { type: 'CHECK_FACEBOOK_SESSION' }, res => {
-        resolve(!chrome.runtime.lastError && res?.success);
-      });
-    });
-
-    if (!isScriptReady && chrome.scripting) {
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId: tabId! },
-          files: ['facebook-content.js'],
+    const sendDiscoveryCommand = async (): Promise<any> => {
+      // Ensure content script is ready
+      let isScriptReady: boolean = await new Promise(resolve => {
+        chrome.tabs.sendMessage(tabId!, { type: 'CHECK_FACEBOOK_SESSION' }, res => {
+          resolve(!chrome.runtime.lastError && Boolean(res?.success));
         });
-        await new Promise(r => setTimeout(r, 200));
-      } catch (e) {
-        console.warn('[AGP:Worker] Script injection warning:', e);
+      });
+
+      if (!isScriptReady && chrome.scripting) {
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tabId! },
+            files: ['facebook-content.js'],
+          });
+          await new Promise(r => setTimeout(r, 300));
+        } catch (e) {
+          console.warn('[AGP:Worker] Script injection warning:', e);
+        }
       }
-    }
+
+      return await new Promise(resolve => {
+        chrome.tabs.sendMessage(tabId!, { type: 'START_GROUP_DISCOVERY' }, res => {
+          if (chrome.runtime.lastError) {
+            resolve({ success: false, error: chrome.runtime.lastError.message, channelError: true });
+          } else {
+            resolve(res || { success: false, error: 'No response from content script' });
+          }
+        });
+      });
+    };
 
     await setDiscoveryProgress({
       state: 'DISCOVERING',
@@ -567,18 +659,14 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
       lastDiscoveredAt: Date.now(),
     });
 
-    // 5. Send START_GROUP_DISCOVERY to content script
-    const csResponse: any = await new Promise(resolve => {
-      chrome.tabs.sendMessage(tabId!, { type: 'START_GROUP_DISCOVERY' }, res => {
-        if (chrome.runtime.lastError) {
-          resolve({ success: false, error: chrome.runtime.lastError.message });
-        } else {
-          resolve(res || { success: false, error: 'No response from content script' });
-        }
-      });
-    });
+    // 5. Send START_GROUP_DISCOVERY (with single redirect-recovery retry for Kiwi mobile redirects)
+    let csResponse = await sendDiscoveryCommand();
+    if (!csResponse?.success && csResponse?.channelError) {
+      await waitForTabReady(tabId, 8000);
+      csResponse = await sendDiscoveryCommand();
+    }
 
-    // 6. Close the small popup window automatically when finished!
+    // 6. Clean up popup window or temporary mobile sync tab cleanly when finished
     if (createdWindowId) {
       try {
         await chrome.windows.remove(createdWindowId);
@@ -586,6 +674,13 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
         console.warn('[AGP:Worker] Popup window auto-close note:', closeErr);
       }
       activeDiscoveryWindowId = null;
+    } else if (createdTabId) {
+      try {
+        await chrome.tabs.remove(createdTabId);
+      } catch (closeErr) {
+        console.warn('[AGP:Worker] Sync tab auto-close note:', closeErr);
+      }
+      activeDiscoveryTabId = null;
     }
 
     if (csResponse?.success && csResponse.payload) {
@@ -677,6 +772,11 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
         await chrome.windows.remove(createdWindowId);
       } catch {}
       activeDiscoveryWindowId = null;
+    } else if (createdTabId) {
+      try {
+        await chrome.tabs.remove(createdTabId);
+      } catch {}
+      activeDiscoveryTabId = null;
     }
 
     const msg = err instanceof Error ? err.message : String(err);
@@ -713,6 +813,12 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
               await chrome.windows.remove(activeDiscoveryWindowId);
             } catch {}
             activeDiscoveryWindowId = null;
+          }
+          if (activeDiscoveryTabId) {
+            try {
+              await chrome.tabs.remove(activeDiscoveryTabId);
+            } catch {}
+            activeDiscoveryTabId = null;
           }
           await setDiscoveryProgress({
             state: 'DISCOVERY_PARTIAL',
@@ -1153,7 +1259,13 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           // Robust Group Match Verification
           let isGroupMatch = true;
           if (group && senderUrl) {
-            const isOurTab = Boolean(sender.tab && (sender.tab.id === curQueueState.activeTabId || sender.tab.id === activeTId));
+            const isOurTab = Boolean(
+              sender.tab && (
+                sender.tab.id === curQueueState.activeTabId ||
+                sender.tab.id === activeTId ||
+                (activeWinId && sender.tab.windowId === activeWinId)
+              )
+            );
             if (isOurTab) {
               isGroupMatch = true;
             } else {
@@ -1381,24 +1493,26 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 });
 
 // Clean up window references when an automation window closes - NEVER automatically pause the queue!
-chrome.windows.onRemoved.addListener(async (windowId) => {
-  const currentWinId = await getActivePostingWindowId();
-  if (windowId === currentWinId) {
-    console.log('[AGP:Worker] Dedicated posting automation window closed. Keeping queue active without auto-pausing.');
-    await setActivePostingWindowId(null);
-    await setActivePostingTabId(null);
+if (typeof chrome !== 'undefined' && chrome.windows?.onRemoved) {
+  chrome.windows.onRemoved.addListener(async (windowId) => {
+    const currentWinId = await getActivePostingWindowId();
+    if (windowId === currentWinId) {
+      console.log('[AGP:Worker] Dedicated posting automation window closed. Keeping queue active without auto-pausing.');
+      await setActivePostingWindowId(null);
+      await setActivePostingTabId(null);
 
-    // If queue is running and not paused by user, seamlessly continue with next item
-    const state = await getQueueState();
-    if (state.isRunning && !state.isPaused) {
-      console.log('[AGP:Worker] Queue is running; continuing next queue item...');
-      await executeNextQueueItem();
+      // If queue is running and not paused by user, seamlessly continue with next item
+      const state = await getQueueState();
+      if (state.isRunning && !state.isPaused) {
+        console.log('[AGP:Worker] Queue is running; continuing next queue item...');
+        await executeNextQueueItem();
+      }
+    } else if (windowId === activeDiscoveryWindowId) {
+      console.log('[AGP:Worker] Dedicated discovery window closed.');
+      activeDiscoveryWindowId = null;
     }
-  } else if (windowId === activeDiscoveryWindowId) {
-    console.log('[AGP:Worker] Dedicated discovery window closed.');
-    activeDiscoveryWindowId = null;
-  }
-});
+  });
+}
 
 // Monitor tab removal to cleanly reset tab reference without auto-pausing
 chrome.tabs.onRemoved.addListener(async (tabId) => {

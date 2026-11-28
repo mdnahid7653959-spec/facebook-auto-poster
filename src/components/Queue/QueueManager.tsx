@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { QueueItem, QueueState, QueueStatistics, QueueStatus } from '../../types/queue';
+import { QueueItem, QueueState, QueueStatistics } from '../../types/queue';
 import { Group } from '../../types/group';
 import { Post } from '../../types/post';
 import { Card } from '../common/Card';
@@ -18,12 +18,9 @@ import {
   SkipForward,
   ExternalLink,
   PlusCircle,
-  Clock,
-  Filter,
   Search,
 } from 'lucide-react';
 import { useToast } from '../common/Toast';
-import { formatDate, formatTime } from '../../utils/helpers';
 
 interface QueueManagerProps {
   queue: QueueItem[];
@@ -69,12 +66,10 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  // Batch create queue modal state
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [selectedPostId, setSelectedPostId] = useState<string>(posts[0]?.id || '');
 
-  // Filtered queue items
   const filteredQueue = queue.filter(item => {
     const group = groups.find(g => g.id === item.groupId);
     const post = posts.find(p => p.id === item.postId);
@@ -115,12 +110,12 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
       return;
     }
     if (!selectedPostId) {
-      toast.error('Select a post to attach to this queue');
+      toast.error('Select a post to attach');
       return;
     }
 
     await onCreateBatchQueue(selectedGroupIds, selectedPostId);
-    toast.success(`Added ${selectedGroupIds.length} items to posting queue!`);
+    toast.success(`Added ${selectedGroupIds.length} items to queue`);
     setIsBatchModalOpen(false);
   };
 
@@ -128,58 +123,48 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
     <div className="space-y-6">
       {/* Top Controls Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {queueState.isRunning ? (
             queueState.isPaused ? (
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Play size={14} />}
-                onClick={onResumeQueue}
-              >
-                Resume Queue
+              <Button variant="accent" size="sm" icon={<Play size={14} strokeWidth={1.5} />} onClick={onResumeQueue}>
+                Resume queue
               </Button>
             ) : (
               <Button
                 variant="secondary"
                 size="sm"
-                icon={<Pause size={14} className="text-amber-400" />}
+                icon={<Pause size={14} strokeWidth={1.5} className="text-semantic-warning" />}
                 onClick={onPauseQueue}
               >
-                Pause Queue
+                Pause queue
               </Button>
             )
           ) : (
             <Button
-              variant="primary"
+              variant="accent"
               size="sm"
-              icon={<Play size={14} />}
+              icon={<Play size={14} strokeWidth={1.5} />}
               onClick={onStartQueue}
               disabled={queue.length === 0}
             >
-              Start Queue
+              Start queue
             </Button>
           )}
 
           {queueState.isRunning && (
-            <Button
-              variant="danger"
-              size="sm"
-              icon={<Square size={14} />}
-              onClick={onStopQueue}
-            >
-              Stop Queue
+            <Button variant="danger" size="sm" icon={<Square size={14} strokeWidth={1.5} />} onClick={onStopQueue}>
+              Stop queue
             </Button>
           )}
 
           <Button
             variant="secondary"
             size="sm"
-            icon={<PlusCircle size={14} />}
+            icon={<PlusCircle size={14} strokeWidth={1.5} />}
             onClick={handleOpenBatchModal}
             disabled={groups.length === 0 || posts.length === 0}
           >
-            Add Groups to Queue
+            Add groups
           </Button>
 
           <Button
@@ -188,33 +173,32 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
             onClick={onClearCompleted}
             disabled={!queue.some(q => q.status === 'POSTED' || q.status === 'SKIPPED')}
           >
-            Clear Completed
+            Clear completed
           </Button>
         </div>
 
-        {/* Real-time stats indicators */}
-        <div className="flex items-center gap-3 text-xs">
-          <span className="text-slate-400">Total: <strong className="text-white">{queueStats.total}</strong></span>
-          <span className="text-amber-400">Pending: <strong>{queueStats.pending}</strong></span>
-          <span className="text-blue-400">Ready: <strong>{queueStats.ready}</strong></span>
-          <span className="text-emerald-400">Posted: <strong>{queueStats.posted}</strong></span>
+        <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
+          <span className="text-ink-secondary">Total <span className="font-mono text-ink-primary font-medium">{queueStats.total}</span></span>
+          <span className="text-ink-secondary">Pending <span className="font-mono text-semantic-warning font-medium">{queueStats.pending}</span></span>
+          <span className="text-ink-secondary">Ready <span className="font-mono text-accent-text font-medium">{queueStats.ready}</span></span>
+          <span className="text-ink-secondary">Posted <span className="font-mono text-semantic-positive font-medium">{queueStats.posted}</span></span>
           {queueStats.failed > 0 && (
-            <span className="text-red-400">Failed: <strong>{queueStats.failed}</strong></span>
+            <span className="text-ink-secondary">Failed <span className="font-mono text-semantic-negative font-medium">{queueStats.failed}</span></span>
           )}
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <Card className="p-3">
+      <Card bodyClassName="p-4">
         <div className="flex flex-col sm:flex-row items-center gap-3">
           <div className="relative flex-1 w-full">
-            <Search size={14} className="absolute left-3 top-3 text-slate-500" />
+            <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
-              placeholder="Search queue by group name or post title..."
+              placeholder="Search queue"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg pl-9 pr-3 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
             />
           </div>
 
@@ -222,13 +206,13 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
             <select
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
             >
-              <option value="ALL">All Statuses</option>
+              <option value="ALL">All statuses</option>
               <option value="READY">Ready</option>
               <option value="PENDING">Pending</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="WAITING_FOR_USER">Waiting for Review</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="WAITING_FOR_USER">Waiting for review</option>
               <option value="POSTED">Posted</option>
               <option value="SKIPPED">Skipped</option>
               <option value="FAILED">Failed</option>
@@ -238,42 +222,42 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
       </Card>
 
       {/* Queue Table */}
-      <Card className="p-0 overflow-hidden">
+      <Card noPadding>
         {filteredQueue.length === 0 ? (
-          <div className="text-center py-16 text-slate-400">
-            <p className="text-base font-semibold text-slate-200">Queue is Empty</p>
-            <p className="text-xs mt-1">
+          <div className="text-center py-14 text-ink-secondary">
+            <p className="text-sm font-medium text-ink-primary">Queue is empty</p>
+            <p className="text-xs text-ink-muted mt-1">
               {queue.length === 0
-                ? 'Select groups and an active post to prepare your next posting queue.'
-                : 'No queue items matched your search/filter criteria.'}
+                ? 'Select groups and a post to prepare your next posting queue'
+                : 'No queue items matched your search or filter'}
             </p>
             {queue.length === 0 && (
               <Button
                 variant="primary"
                 size="sm"
                 className="mt-4"
-                icon={<PlusCircle size={14} />}
+                icon={<PlusCircle size={14} strokeWidth={1.5} />}
                 onClick={handleOpenBatchModal}
                 disabled={groups.length === 0 || posts.length === 0}
               >
-                Add Groups to Queue
+                Add groups to queue
               </Button>
             )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/80 text-slate-400 border-b border-slate-800 uppercase tracking-wider text-[10px]">
+              <thead className="bg-surface-deep/60 text-ink-muted border-b border-hairline">
                 <tr>
-                  <th className="py-3 px-4 font-semibold w-12 text-center">#</th>
-                  <th className="py-3 px-4 font-semibold">Target Group</th>
-                  <th className="py-3 px-4 font-semibold">Post Attached</th>
-                  <th className="py-3 px-4 font-semibold">Status</th>
-                  <th className="py-3 px-4 font-semibold">Reorder</th>
-                  <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                  <th className="py-3 px-4 font-medium w-12 text-center">#</th>
+                  <th className="py-3 px-4 font-medium">Target group</th>
+                  <th className="py-3 px-4 font-medium">Post attached</th>
+                  <th className="py-3 px-4 font-medium">Status</th>
+                  <th className="py-3 px-4 font-medium">Order</th>
+                  <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-hairline">
                 {filteredQueue.map((item, index) => {
                   const group = groups.find(g => g.id === item.groupId);
                   const post = posts.find(p => p.id === item.postId);
@@ -282,45 +266,47 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
                   return (
                     <tr
                       key={item.id}
-                      className={`transition ${
+                      className={`transition-colors duration-150 ${
                         isCurrent
-                          ? 'bg-indigo-950/40 border-l-4 border-indigo-500'
-                          : 'hover:bg-slate-800/30'
+                          ? 'bg-accent/10 border-l-2 border-accent-soft'
+                          : 'hover:bg-surface-raised/60'
                       }`}
                     >
-                      <td className="py-3 px-4 text-center font-bold text-slate-400">
+                      <td className="py-3 px-4 text-center font-mono text-ink-muted tabular-nums">
                         {String(index + 1).padStart(2, '0')}
                       </td>
 
                       <td className="py-3 px-4">
-                        <div className="font-bold text-white max-w-[220px] truncate" title={group?.name}>
-                          {group ? group.name : 'Unknown Group'}
+                        <div className="font-medium text-ink-primary max-w-[240px] truncate" title={group?.name}>
+                          {group ? group.name : item.groupName || 'Unknown group'}
                         </div>
-                        <div className="text-[11px] text-slate-500 max-w-[220px] truncate" title={group?.url}>
-                          {group?.url}
+                        <div className="text-[11px] font-mono text-ink-muted max-w-[240px] truncate" title={group?.url}>
+                          {group?.url || item.groupUrl}
                         </div>
                       </td>
 
                       <td className="py-3 px-4">
-                        <span className="text-slate-200 font-medium max-w-[200px] truncate block" title={post?.title}>
-                          {post ? post.title : 'Unknown Post'}
+                        <span className="text-ink-primary font-medium max-w-[200px] truncate block" title={post?.title}>
+                          {post ? post.title : 'Unknown post'}
                         </span>
                         {post?.price && (
-                          <span className="text-[11px] text-emerald-400 font-semibold">{post.price}</span>
+                          <span className="text-[11px] font-mono text-semantic-positive tabular-nums">{post.price}</span>
                         )}
                       </td>
 
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5">
-                          <Badge status={item.status}>{item.status}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge status={item.status} size="sm">
+                            {item.status.replace(/_/g, ' ').toLowerCase()}
+                          </Badge>
                           {isCurrent && (
-                            <span className="text-[10px] uppercase font-bold text-indigo-400 animate-pulse">
-                              Active
+                            <span className="text-[11px] font-medium text-accent-text">
+                              Current
                             </span>
                           )}
                         </div>
                         {item.errorMessage && (
-                          <span className="text-[10px] text-red-400 mt-0.5 block max-w-[160px] truncate" title={item.errorMessage}>
+                          <span className="text-[11px] text-semantic-negative mt-1 block max-w-[180px] truncate" title={item.errorMessage}>
                             {item.errorMessage}
                           </span>
                         )}
@@ -329,72 +315,79 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1">
                           <button
+                            type="button"
                             disabled={index === 0}
                             onClick={() => onMoveQueueItem(item.id, 'UP')}
-                            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-20"
-                            title="Move Up"
+                            className="p-1 rounded hover:bg-surface-raised text-ink-muted hover:text-ink-primary disabled:opacity-25"
+                            title="Move up"
                           >
-                            <ArrowUp size={13} />
+                            <ArrowUp size={14} strokeWidth={1.5} />
                           </button>
                           <button
+                            type="button"
                             disabled={index === filteredQueue.length - 1}
                             onClick={() => onMoveQueueItem(item.id, 'DOWN')}
-                            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-20"
-                            title="Move Down"
+                            className="p-1 rounded hover:bg-surface-raised text-ink-muted hover:text-ink-primary disabled:opacity-25"
+                            title="Move down"
                           >
-                            <ArrowDown size={13} />
+                            <ArrowDown size={14} strokeWidth={1.5} />
                           </button>
                         </div>
                       </td>
 
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1">
                           {group && (
                             <button
+                              type="button"
                               onClick={() => onOpenGroupUrl(group.url)}
-                              title="Open in Tab"
-                              className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-indigo-400"
+                              title="Open group tab"
+                              className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-ink-primary"
                             >
-                              <ExternalLink size={13} />
+                              <ExternalLink size={14} strokeWidth={1.5} />
                             </button>
                           )}
 
                           {item.status !== 'POSTED' && (
                             <button
+                              type="button"
                               onClick={() => onMarkPosted(item.id)}
-                              title="Mark as Posted"
-                              className="p-1.5 rounded hover:bg-emerald-900/30 text-emerald-400"
+                              title="Mark as posted"
+                              className="p-1.5 rounded-md hover:bg-semantic-positive/10 text-semantic-positive"
                             >
-                              <CheckCircle2 size={14} />
+                              <CheckCircle2 size={14} strokeWidth={1.5} />
                             </button>
                           )}
 
                           {item.status !== 'SKIPPED' && item.status !== 'POSTED' && (
                             <button
+                              type="button"
                               onClick={() => onSkipItem(item.id)}
-                              title="Skip Item"
-                              className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-amber-400"
+                              title="Skip item"
+                              className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-semantic-warning"
                             >
-                              <SkipForward size={14} />
+                              <SkipForward size={14} strokeWidth={1.5} />
                             </button>
                           )}
 
                           {item.status === 'FAILED' && (
                             <button
+                              type="button"
                               onClick={() => onRetryItem(item.id)}
-                              title="Retry Item"
-                              className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-blue-400"
+                              title="Retry item"
+                              className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-accent-text"
                             >
-                              <RotateCcw size={14} />
+                              <RotateCcw size={14} strokeWidth={1.5} />
                             </button>
                           )}
 
                           <button
+                            type="button"
                             onClick={() => onDeleteQueueItem(item.id)}
-                            title="Remove from Queue"
-                            className="p-1.5 rounded hover:bg-red-950/40 text-slate-500 hover:text-red-400"
+                            title="Remove from queue"
+                            className="p-1.5 rounded-md hover:bg-semantic-negative/10 text-ink-muted hover:text-semantic-negative"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} strokeWidth={1.5} />
                           </button>
                         </div>
                       </td>
@@ -407,21 +400,20 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
         )}
       </Card>
 
-      {/* Add Groups to Queue Modal */}
       <Modal
         isOpen={isBatchModalOpen}
         onClose={() => setIsBatchModalOpen(false)}
-        title="Add Groups to Posting Queue"
-        description="Select groups and choose which prepared post will be published to them."
+        title="Add groups to queue"
+        description="Select target groups and the listing post to queue"
         maxWidth="xl"
       >
         <div className="space-y-4 text-xs">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Select Post to Attach *</label>
+            <label className="block text-ink-secondary font-medium mb-1">Post to attach *</label>
             <select
               value={selectedPostId}
               onChange={e => setSelectedPostId(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
             >
               {posts.map(p => (
                 <option key={p.id} value={p.id}>
@@ -433,54 +425,55 @@ export const QueueManager: React.FC<QueueManagerProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-slate-300 font-semibold">
-                Select Groups ({selectedGroupIds.length} of {groups.length} selected)
+              <label className="block text-ink-secondary font-medium tabular-nums">
+                Target groups ({selectedGroupIds.length} of {groups.length} selected)
               </label>
               <button
                 type="button"
                 onClick={handleSelectAllGroups}
-                className="text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold"
+                className="text-accent-text hover:underline text-xs font-medium"
               >
-                {selectedGroupIds.length === groups.length ? 'Deselect All' : 'Select All'}
+                {selectedGroupIds.length === groups.length ? 'Deselect all' : 'Select all'}
               </button>
             </div>
 
-            <div className="max-h-60 overflow-y-auto border border-slate-800 rounded-xl p-2 space-y-1 bg-slate-950">
+            <div className="max-h-60 overflow-y-auto border border-hairline rounded-xl p-2 space-y-1 bg-surface-bg">
               {groups.map(g => (
                 <label
                   key={g.id}
-                  className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-900 cursor-pointer text-xs"
+                  className="flex items-center justify-between p-2 rounded-lg hover:bg-surface-raised cursor-pointer text-xs"
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <input
                       type="checkbox"
                       checked={selectedGroupIds.includes(g.id)}
                       onChange={() => handleToggleSelectGroup(g.id)}
-                      className="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                      className="rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                     />
-                    <div>
-                      <div className="font-bold text-white">{g.name}</div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-[260px]">{g.url}</div>
+                    <div className="min-w-0">
+                      <div className="font-medium text-ink-primary truncate">{g.name}</div>
+                      <div className="text-[11px] font-mono text-ink-muted truncate max-w-[260px]">{g.url}</div>
                     </div>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">
+                  <Badge variant="default" size="sm" dot={false}>
                     {g.category}
-                  </span>
+                  </Badge>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setIsBatchModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-hairline">
+            <Button variant="secondary" size="sm" onClick={() => setIsBatchModalOpen(false)}>
               Cancel
             </Button>
             <Button
-              variant="primary"
+              variant="accent"
+              size="sm"
               onClick={handleCreateBatch}
               disabled={selectedGroupIds.length === 0 || !selectedPostId}
             >
-              Add {selectedGroupIds.length} Groups to Queue
+              Add {selectedGroupIds.length} groups
             </Button>
           </div>
         </div>

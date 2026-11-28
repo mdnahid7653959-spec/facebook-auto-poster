@@ -1,6 +1,7 @@
 import { AutoJoinState, AutoJoinConfig } from '../../types/auto-joiner';
 import {
   AutoJoinerController,
+  ScannedCardResult,
   extractSearchQuery,
   scanPageForGroupCards,
 } from './auto-joiner-engine';
@@ -212,17 +213,17 @@ function showDockToast(msg: string) {
     top: 14px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid #3b82f6;
-    color: #ffffff;
+    background: #19191b;
+    border: 1px solid rgba(237, 237, 237, 0.14);
+    color: #ededed;
     font-size: 11px;
-    font-weight: 700;
-    padding: 6px 14px;
-    border-radius: 20px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 1000;
     pointer-events: none;
-    animation: fadeInOut 2.2s forwards;
+    animation: fadeInOut 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   `;
   shadowRoot.appendChild(t);
   setTimeout(() => t.remove(), 2200);
@@ -233,16 +234,16 @@ function showDockToast(msg: string) {
  */
 function renderPreviewCaptionHtml(caption: string): string {
   if (!caption || !caption.trim()) {
-    return '<span style="color: #94a3b8; font-style: italic;">পোস্টের কোনো ক্যাপশন লেখা হয়নি। উপরে টুলবার দিয়ে ডিজাইন করুন অথবা টেক্সট পেস্ট করুন...</span>';
+    return '<span style="color: #85858b;">No caption written yet. Use the toolbar above to format your post or paste listing copy.</span>';
   }
   const escapeHtml = (str: string) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const formatInline = (text: string) => {
     let out = escapeHtml(text);
-    out = out.replace(/\*\*(.+?)\*\*/g, '<strong style="font-weight: 800; color: #ffffff;">$1</strong>');
-    out = out.replace(/\*([^*\n]+?)\*/g, '<em style="font-style: italic; color: #f1f5f9;">$1</em>');
-    out = out.replace(/~~(.+?)~~/g, '<s style="color: #94a3b8;">$1</s>');
+    out = out.replace(/\*\*(.+?)\*\*/g, '<strong style="font-weight: 600; color: #ededed;">$1</strong>');
+    out = out.replace(/\*([^*\n]+?)\*/g, '<em style="font-style: italic; color: #ededed;">$1</em>');
+    out = out.replace(/~~(.+?)~~/g, '<s style="color: #85858b;">$1</s>');
     out = out.replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, '<u style="text-decoration: underline;">$1</u>');
-    out = out.replace(/`([^`\n]+?)`/g, '<code style="background: rgba(255,255,255,0.1); padding: 1px 4px; border-radius: 3px; font-family: monospace;">$1</code>');
+    out = out.replace(/`([^`\n]+?)`/g, '<code style="background: rgba(237,237,237,0.08); padding: 1px 4px; border-radius: 3px; font-family: ui-monospace, monospace;">$1</code>');
     return out;
   };
 
@@ -256,33 +257,33 @@ function renderPreviewCaptionHtml(caption: string): string {
       continue;
     }
     if (trimmed.startsWith('# ')) {
-      parts.push(`<h1 style="font-size: 15px; font-weight: 800; color: #60a5fa; margin: 4px 0 2px 0; line-height: 1.3;">${formatInline(trimmed.replace(/^#\s*/, ''))}</h1>`);
+      parts.push(`<h1 style="font-size: 14px; font-weight: 600; color: #ededed; margin: 4px 0 2px 0; line-height: 1.35;">${formatInline(trimmed.replace(/^#\s*/, ''))}</h1>`);
       continue;
     }
     if (trimmed.startsWith('## ') || trimmed.startsWith('### ')) {
-      parts.push(`<h2 style="font-size: 13px; font-weight: 700; color: #93c5fd; margin: 3px 0 2px 0; line-height: 1.3;">${formatInline(trimmed.replace(/^#{2,3}\s*/, ''))}</h2>`);
+      parts.push(`<h2 style="font-size: 12.5px; font-weight: 600; color: #ededed; margin: 3px 0 2px 0; line-height: 1.35;">${formatInline(trimmed.replace(/^#{2,3}\s*/, ''))}</h2>`);
       continue;
     }
     if (trimmed.startsWith('> ') || trimmed.startsWith('❝')) {
       const clean = trimmed.replace(/^>\s*/, '').replace(/^[❝❞]\s*/, '');
-      parts.push(`<blockquote style="border-left: 3px solid #3b82f6; background: rgba(59, 130, 246, 0.12); padding: 4px 8px; margin: 4px 0; border-radius: 0 4px 4px 0; font-size: 11px; color: #e2e8f0;">${formatInline(clean)}</blockquote>`);
+      parts.push(`<blockquote style="border-left: 2px solid #3b82f6; background: rgba(59, 130, 246, 0.08); padding: 4px 8px; margin: 4px 0; border-radius: 0 4px 4px 0; font-size: 11px; color: #a1a1a6;">${formatInline(clean)}</blockquote>`);
       continue;
     }
     if (/^[•✓✔➤➔★⭐◆❖]/.test(trimmed) || /^[\-*–—]\s+/.test(trimmed)) {
       const marker = trimmed.match(/^([•✓✔➤➔★⭐◆❖\-*–—]+)\s*(.*)$/);
       const icon = marker ? marker[1] : '•';
       const text = marker ? marker[2] : trimmed;
-      parts.push(`<div style="display: flex; align-items: flex-start; gap: 6px; padding-left: 4px; font-size: 11.5px; line-height: 1.4; color: #f1f5f9;"><span style="color: #60a5fa; font-weight: bold; flex-shrink: 0;">${escapeHtml(icon)}</span><span>${formatInline(text)}</span></div>`);
+      parts.push(`<div style="display: flex; align-items: flex-start; gap: 6px; padding-left: 4px; font-size: 11.5px; line-height: 1.45; color: #ededed;"><span style="color: #60a5fa; font-weight: 600; flex-shrink: 0;">${escapeHtml(icon)}</span><span>${formatInline(text)}</span></div>`);
       continue;
     }
     if (/^(\d+)[\.\)]\s+/.test(trimmed)) {
       const marker = trimmed.match(/^(\d+)[\.\)]\s+(.*)$/);
       const num = marker ? marker[1] : '1';
       const text = marker ? marker[2] : trimmed;
-      parts.push(`<div style="display: flex; align-items: flex-start; gap: 6px; padding-left: 4px; font-size: 11.5px; line-height: 1.4; color: #f1f5f9;"><span style="color: #93c5fd; font-weight: bold; flex-shrink: 0;">${escapeHtml(num)}.</span><span>${formatInline(text)}</span></div>`);
+      parts.push(`<div style="display: flex; align-items: flex-start; gap: 6px; padding-left: 4px; font-size: 11.5px; line-height: 1.45; color: #ededed;"><span style="color: #a1a1a6; font-weight: 600; flex-shrink: 0; font-variant-numeric: tabular-nums;">${escapeHtml(num)}.</span><span>${formatInline(text)}</span></div>`);
       continue;
     }
-    parts.push(`<div style="font-size: 11.5px; line-height: 1.45; color: #e2e8f0;">${formatInline(rawLine)}</div>`);
+    parts.push(`<div style="font-size: 11.5px; line-height: 1.45; color: #ededed;">${formatInline(rawLine)}</div>`);
   }
   return parts.join('');
 }
@@ -357,7 +358,7 @@ function refreshDiscoveredGroupsInDock(cards: ScannedCardResult[]) {
   const startBtn = shadowRoot.getElementById('btn-start-campaign');
   if (startBtn && !campaignState.isRunning) {
     const target = targetGroupCount > 0 ? targetGroupCount : count;
-    startBtn.innerHTML = `<span>🚀</span> Start Join & Post (${target} Groups)`;
+    startBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>Start join and post (${target})</span>`;
   }
 
   // 4. Update group list box if visible
@@ -551,18 +552,18 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
 
   // Status Color
   const statusColor = isCampaignRunning
-    ? '#10b981'
+    ? '#4cc38a'
     : isCampaignPaused
-    ? '#f59e0b'
+    ? '#e5a044'
     : state.status === 'JOINING'
-    ? '#10b981'
+    ? '#4cc38a'
     : state.status === 'SEARCHING'
-    ? '#3b82f6'
+    ? '#60a5fa'
     : state.status === 'PAUSED'
-    ? '#f59e0b'
+    ? '#e5a044'
     : campaignState.status === 'COMPLETED'
-    ? '#10b981'
-    : '#6366f1';
+    ? '#4cc38a'
+    : '#60a5fa';
 
   // Minimized Floating Pill View
   if (isDockMinimized) {
@@ -573,10 +574,10 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
       autoJoinContainer.style.bottom = window.innerWidth <= 640 ? '12px' : '24px';
     }
     const summaryText = campaignState.isRunning
-      ? `Posting: ${campaignState.completed}/${campaignState.total}`
+      ? `Posting ${campaignState.completed}/${campaignState.total}`
       : isAutoJoinRunning
-      ? `Joining: ${state.joinedCount}`
-      : `Auto-Poster: ${detectedGroupCount} Groups`;
+      ? `Joining ${state.joinedCount}`
+      : `Group assistant · ${detectedGroupCount}`;
 
     shadowRoot.innerHTML = `
       <style>
@@ -584,39 +585,38 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         .mini-badge {
           display: flex;
           align-items: center;
-          gap: 9px;
-          background: rgba(15, 23, 42, 0.96);
-          backdrop-filter: blur(14px);
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          border-radius: 30px;
-          padding: 8px 16px;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 15px rgba(99, 102, 241, 0.3);
-          color: white;
+          gap: 8px;
+          background: #19191b;
+          border: 1px solid rgba(237, 237, 237, 0.14);
+          border-radius: 9999px;
+          padding: 8px 14px;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+          color: #ededed;
           cursor: pointer;
+          font-variant-numeric: tabular-nums;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          transition: transform 0.2s, box-shadow 0.2s;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .mini-badge:hover {
-          transform: translateY(-2px) scale(1.03);
-          box-shadow: 0 14px 35px rgba(0,0,0,0.7), 0 0 20px rgba(99, 102, 241, 0.4);
+          background: #232325;
+          border-color: rgba(237, 237, 237, 0.24);
         }
         .dot {
-          width: 8px;
-          height: 8px;
+          width: 7px;
+          height: 7px;
           border-radius: 50%;
           background: ${statusColor};
-          ${isAnyRunning ? 'animation: pulse 1.5s infinite;' : ''}
+          ${isAnyRunning ? 'animation: statusFade 1.8s ease-in-out infinite;' : ''}
         }
-        @keyframes pulse {
-          0% { transform: scale(0.95); opacity: 0.7; }
-          50% { transform: scale(1.3); opacity: 1; }
-          100% { transform: scale(0.95); opacity: 0.7; }
+        @keyframes statusFade {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.45; }
         }
       </style>
       <div id="agp-dock-expand" class="mini-badge">
         <div class="dot"></div>
-        <span style="font-size: 13px; font-weight: 700; letter-spacing: -0.2px;">${summaryText}</span>
-        <span style="font-size: 12px; color: #94a3b8; margin-left: 2px;">↗</span>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: -0.01em;">${summaryText}</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#85858b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
       </div>
     `;
 
@@ -649,27 +649,26 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
       * { box-sizing: border-box; margin: 0; padding: 0; }
       
       .dock-card {
-        width: 410px;
+        width: 408px;
         max-width: calc(100vw - 32px);
         max-height: calc(100vh - 40px);
         overflow-y: auto;
-        background: rgba(15, 23, 42, 0.96);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        border-radius: 20px;
-        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 30px rgba(99, 102, 241, 0.25);
-        color: #f8fafc;
+        background: #141415;
+        border: 1px solid rgba(237, 237, 237, 0.14);
+        border-radius: 14px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+        color: #ededed;
         padding: 16px;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        font-variant-numeric: tabular-nums;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
       @media (max-width: 640px) {
         .dock-card {
           width: 100% !important;
           max-width: 100% !important;
-          max-height: 85vh !important;
-          border-radius: 16px !important;
+          max-height: 80dvh !important;
+          border-radius: 12px !important;
           padding: 12px !important;
         }
         .header {
@@ -689,14 +688,14 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         width: 6px;
       }
       .dock-card::-webkit-scrollbar-track {
-        background: rgba(0, 0, 0, 0.2);
+        background: transparent;
       }
       .dock-card::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.2);
+        background: rgba(237, 237, 237, 0.14);
         border-radius: 3px;
       }
       .dock-card:hover {
-        border-color: rgba(99, 102, 241, 0.45);
+        border-color: rgba(237, 237, 237, 0.2);
       }
       
       /* Header */
@@ -705,36 +704,31 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         align-items: center;
         justify-content: space-between;
         margin-bottom: 12px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(237, 237, 237, 0.08);
       }
       .title-group {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 10px;
       }
       .badge-icon {
-        width: 32px;
-        height: 32px;
-        background: linear-gradient(135deg, #6366f1, #3b82f6);
-        border-radius: 10px;
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-weight: 900;
-        font-size: 16px;
-        color: white;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
       }
       .title {
-        font-size: 14px;
-        font-weight: 800;
-        letter-spacing: -0.2px;
-        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: #ededed;
       }
       .subtitle {
         font-size: 11px;
-        color: #94a3b8;
+        color: #85858b;
         max-width: 190px;
         white-space: nowrap;
         overflow: hidden;
@@ -745,82 +739,77 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         align-items: center;
         gap: 5px;
         padding: 3px 8px;
-        border-radius: 20px;
+        border-radius: 6px;
         font-size: 11px;
-        font-weight: 600;
-        background: ${statusColor}22;
+        font-weight: 500;
+        background: #232325;
         color: ${statusColor};
-        border: 1px solid ${statusColor}55;
+        border: 1px solid rgba(237, 237, 237, 0.08);
       }
       .status-dot {
         width: 6px;
         height: 6px;
         border-radius: 50%;
         background: ${statusColor};
-        ${isAnyRunning ? 'animation: pulse 1.5s infinite;' : ''}
+        ${isAnyRunning ? 'animation: statusFade 1.8s ease-in-out infinite;' : ''}
       }
-      @keyframes pulse {
-        0% { transform: scale(0.95); opacity: 0.8; }
-        50% { transform: scale(1.3); opacity: 1; }
-        100% { transform: scale(0.95); opacity: 0.8; }
+      @keyframes statusFade {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
       }
       .icon-btn {
         background: transparent;
         border: none;
-        color: #64748b;
+        color: #85858b;
         cursor: pointer;
         font-size: 13px;
-        padding: 4px 6px;
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         border-radius: 6px;
-        transition: all 0.15s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .icon-btn:hover {
-        color: #f1f5f9;
-        background: rgba(255, 255, 255, 0.1);
+        color: #ededed;
+        background: #232325;
       }
 
       /* Tabs */
       .tabs-nav {
         display: flex;
-        background: rgba(0, 0, 0, 0.35);
-        border-radius: 10px;
+        background: #0f0f10;
+        border-radius: 8px;
         padding: 3px;
         gap: 4px;
         margin-bottom: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(237, 237, 237, 0.08);
       }
       .tab-btn {
         flex: 1;
-        padding: 7px 10px;
+        height: 30px;
+        padding: 0 10px;
         border: none;
-        border-radius: 8px;
+        border-radius: 6px;
         background: transparent;
-        color: #94a3b8;
+        color: #a1a1a6;
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 500;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .tab-btn.active {
-        background: #2563eb;
-        color: #ffffff;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+        background: #232325;
+        color: #ededed;
+        border: 1px solid rgba(237, 237, 237, 0.08);
       }
       .tab-btn:hover:not(.active) {
-        color: #f1f5f9;
-        background: rgba(255, 255, 255, 0.05);
-      }
-      .hot-badge {
-        font-size: 8px;
-        font-weight: 800;
-        background: #ef4444;
-        color: white;
-        padding: 1px 4px;
-        border-radius: 4px;
+        color: #ededed;
       }
 
       /* Form Elements */
@@ -835,36 +824,36 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
       }
       .form-label {
         font-size: 11px;
-        font-weight: 700;
-        color: #cbd5e1;
+        font-weight: 500;
+        color: #a1a1a6;
         display: flex;
         align-items: center;
         gap: 5px;
       }
       .action-link {
-        font-size: 10px;
-        color: #818cf8;
+        font-size: 11px;
+        color: #60a5fa;
         background: transparent;
         border: none;
         cursor: pointer;
-        font-weight: 600;
+        font-weight: 500;
         padding: 1px 4px;
       }
       .action-link:hover {
-        color: #a5b4fc;
+        color: #93c5fd;
         text-decoration: underline;
       }
 
       /* Design Toolbar */
       .design-toolbar {
-        background: rgba(30, 41, 59, 0.7);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.1);
         border-bottom: none;
-        border-radius: 10px 10px 0 0;
+        border-radius: 8px 8px 0 0;
         padding: 6px;
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: 6px;
       }
       .toolbar-row {
         display: flex;
@@ -873,51 +862,48 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         gap: 4px;
       }
       .tb-btn {
-        background: rgba(15, 23, 42, 0.85);
-        border: 1px solid rgba(255, 255, 255, 0.15);
+        background: #232325;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 5px;
-        color: #f1f5f9;
+        color: #ededed;
         font-size: 11px;
-        font-weight: 700;
-        padding: 2.5px 7px;
+        font-weight: 500;
+        padding: 3px 7px;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.15s;
+        gap: 4px;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         user-select: none;
       }
       .tb-btn:hover {
-        background: rgba(59, 130, 246, 0.3);
-        border-color: #3b82f6;
-        color: #ffffff;
-      }
-      .tb-btn:active {
-        transform: scale(0.96);
+        background: #2c2c2f;
+        border-color: rgba(237, 237, 237, 0.18);
       }
       .tb-btn.active {
         background: #2563eb;
-        border-color: #3b82f6;
-        color: white;
-      }
-      .tb-btn-auto {
-        background: rgba(245, 158, 11, 0.18);
-        border-color: rgba(245, 158, 11, 0.4);
-        color: #fbbf24;
-      }
-      .tb-btn-auto:hover {
-        background: rgba(245, 158, 11, 0.35);
-        border-color: #f59e0b;
+        border-color: #2563eb;
         color: #ffffff;
       }
+      .tb-btn-auto {
+        background: rgba(59, 130, 246, 0.12);
+        border-color: rgba(59, 130, 246, 0.3);
+        color: #60a5fa;
+      }
+      .tb-btn-auto:hover {
+        background: rgba(59, 130, 246, 0.22);
+        border-color: rgba(59, 130, 246, 0.45);
+        color: #ededed;
+      }
       .tb-select {
-        background: rgba(15, 23, 42, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.15);
+        background: #141415;
+        border: 1px solid rgba(237, 237, 237, 0.12);
         border-radius: 5px;
-        color: #cbd5e1;
+        color: #ededed;
         font-size: 10.5px;
-        font-weight: 600;
-        padding: 2.5px 5px;
+        font-weight: 500;
+        padding: 3px 6px;
         outline: none;
         cursor: pointer;
       }
@@ -925,53 +911,52 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         border-color: #3b82f6;
       }
       .tb-select-sales {
-        color: #34d399;
+        color: #ededed;
       }
       .fb-preview-card {
-        background: #18191a;
-        border: 1px solid rgba(255, 255, 255, 0.15);
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.1);
         border-radius: 10px;
-        padding: 10px 12px;
+        padding: 12px;
         margin-top: 8px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
       }
       @keyframes fadeInOut {
-        0% { opacity: 0; transform: translate(-50%, -6px); }
+        0% { opacity: 0; transform: translate(-50%, -4px); }
         15% { opacity: 1; transform: translate(-50%, 0); }
         80% { opacity: 1; transform: translate(-50%, 0); }
-        100% { opacity: 0; transform: translate(-50%, -6px); }
+        100% { opacity: 0; transform: translate(-50%, -4px); }
       }
 
       .caption-input {
         width: 100%;
-        min-height: 72px;
+        min-height: 76px;
         max-height: 140px;
         resize: vertical;
-        background: rgba(0, 0, 0, 0.4);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 0 0 10px 10px;
+        background: #0f0f10;
+        border: 1px solid rgba(237, 237, 237, 0.1);
+        border-radius: 0 0 8px 8px;
         border-top: none;
         padding: 8px 10px;
         font-size: 12px;
-        line-height: 1.45;
-        color: #f8fafc;
+        line-height: 1.5;
+        color: #ededed;
         font-family: inherit;
-        transition: border-color 0.2s, box-shadow 0.2s;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .caption-input:focus {
         outline: none;
         border-color: #3b82f6;
-        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
       }
       .caption-input::placeholder {
-        color: #64748b;
+        color: #85858b;
       }
       .char-count {
         font-size: 10px;
-        color: #64748b;
+        color: #85858b;
         text-align: right;
         margin-top: 3px;
+        font-variant-numeric: tabular-nums;
       }
 
       /* Photos & Videos Preview Area */
@@ -981,41 +966,40 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         gap: 8px;
         align-items: center;
         margin-top: 6px;
-        padding: 6px;
-        border-radius: 10px;
-        background: rgba(15, 23, 42, 0.4);
-        border: 1px dashed rgba(255, 255, 255, 0.12);
-        transition: border-color 0.2s, background-color 0.2s;
+        padding: 8px;
+        border-radius: 8px;
+        background: #19191b;
+        border: 1px dashed rgba(237, 237, 237, 0.14);
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .photos-container.drag-over {
         border-color: #3b82f6;
-        background: rgba(59, 130, 246, 0.15);
+        background: rgba(59, 130, 246, 0.1);
       }
       .photo-thumb-wrapper {
         position: relative;
-        width: 62px;
-        height: 62px;
-        border-radius: 9px;
+        width: 60px;
+        height: 60px;
+        border-radius: 8px;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        background: #0f172a;
+        border: 1px solid rgba(237, 237, 237, 0.14);
+        background: #0f0f10;
         display: flex;
         align-items: center;
         justify-content: center;
       }
       .photo-thumb-wrapper.is-video {
-        border-color: rgba(16, 185, 129, 0.5);
-        box-shadow: 0 0 8px rgba(16, 185, 129, 0.25);
+        border-color: rgba(76, 195, 138, 0.45);
       }
       .photo-thumb-img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        border-radius: 8px;
+        border-radius: 7px;
         display: block;
       }
       .photo-thumb-video {
-        background: #020617;
+        background: #0f0f10;
         pointer-events: none;
       }
       .media-video-overlay {
@@ -1025,29 +1009,29 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         align-items: flex-end;
         justify-content: center;
         padding-bottom: 3px;
-        background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 60%);
+        background: linear-gradient(to top, rgba(15,15,16,0.8) 0%, transparent 60%);
         pointer-events: none;
       }
       .media-video-badge {
-        background: rgba(16, 185, 129, 0.95);
-        color: #ffffff;
+        background: #232325;
+        color: #4cc38a;
+        border: 1px solid rgba(76, 195, 138, 0.35);
         font-size: 8px;
-        font-weight: 800;
+        font-weight: 600;
         padding: 1px 4px;
         border-radius: 3px;
-        letter-spacing: 0.3px;
         display: inline-flex;
         align-items: center;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.6);
       }
       .media-index-pill {
         position: absolute;
         top: 2px;
         left: 2px;
-        background: rgba(0, 0, 0, 0.75);
-        color: #f8fafc;
+        background: rgba(15, 15, 16, 0.85);
+        color: #ededed;
         font-size: 8px;
-        font-weight: 700;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         padding: 1px 4px;
         border-radius: 3px;
         pointer-events: none;
@@ -1057,53 +1041,52 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         position: absolute;
         top: 2px;
         right: 2px;
-        width: 17px;
-        height: 17px;
-        background: #ef4444;
-        border: 1px solid #0f172a;
-        color: white;
+        width: 16px;
+        height: 16px;
+        background: #141415;
+        border: 1px solid rgba(237, 237, 237, 0.2);
+        color: #ededed;
         border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 9px;
-        font-weight: 900;
+        font-weight: 600;
         cursor: pointer;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.4);
-        transition: transform 0.15s, background-color 0.15s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         z-index: 5;
       }
       .photo-remove-btn:hover {
-        transform: scale(1.18);
-        background: #dc2626;
+        background: #e5484d;
+        border-color: #e5484d;
       }
       .btn-add-photos {
-        min-height: 62px;
+        min-height: 60px;
         padding: 6px 12px;
-        background: rgba(30, 41, 59, 0.75);
-        border: 1px dashed rgba(255, 255, 255, 0.3);
-        border-radius: 9px;
-        color: #94a3b8;
+        background: #141415;
+        border: 1px dashed rgba(237, 237, 237, 0.2);
+        border-radius: 8px;
+        color: #a1a1a6;
         font-size: 11px;
         cursor: pointer;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 2px;
-        transition: all 0.2s;
+        gap: 3px;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .btn-add-photos:hover {
-        background: rgba(59, 130, 246, 0.2);
+        background: #232325;
         border-color: #3b82f6;
-        color: #60a5fa;
+        color: #ededed;
       }
       .media-uploading-card {
-        width: 62px;
-        height: 62px;
-        border-radius: 9px;
-        border: 1px dashed #3b82f6;
-        background: rgba(59, 130, 246, 0.15);
+        width: 60px;
+        height: 60px;
+        border-radius: 8px;
+        border: 1px dashed rgba(59, 130, 246, 0.45);
+        background: rgba(59, 130, 246, 0.1);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -1111,12 +1094,12 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         gap: 4px;
         color: #60a5fa;
         font-size: 9px;
-        font-weight: 700;
+        font-weight: 500;
       }
       .media-spinner {
         width: 14px;
         height: 14px;
-        border: 2px solid rgba(96, 165, 250, 0.3);
+        border: 2px solid rgba(96, 165, 250, 0.25);
         border-top-color: #60a5fa;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
@@ -1134,12 +1117,13 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
       }
       .select-box {
         width: 100%;
-        background: rgba(30, 41, 59, 0.7);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        height: 32px;
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.12);
         border-radius: 8px;
-        padding: 6px 8px;
+        padding: 0 8px;
         font-size: 11px;
-        color: #f1f5f9;
+        color: #ededed;
         font-family: inherit;
         outline: none;
         cursor: pointer;
@@ -1153,26 +1137,26 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: rgba(30, 41, 59, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 8px;
-        padding: 6px 10px;
+        padding: 7px 10px;
         font-size: 11px;
-        font-weight: 600;
-        color: #94a3b8;
+        font-weight: 500;
+        color: #a1a1a6;
         cursor: pointer;
         margin-bottom: 12px;
-        transition: background 0.15s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .groups-preview-toggle:hover {
-        background: rgba(30, 41, 59, 0.8);
-        color: #f1f5f9;
+        background: #232325;
+        color: #ededed;
       }
       .groups-list-box {
         max-height: 120px;
         overflow-y: auto;
-        background: rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #0f0f10;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 8px;
         padding: 6px;
         margin-bottom: 12px;
@@ -1184,16 +1168,16 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         padding: 4px 6px;
         border-radius: 5px;
         font-size: 11px;
-        color: #e2e8f0;
+        color: #ededed;
       }
       .group-row:hover {
-        background: rgba(255, 255, 255, 0.05);
+        background: #19191b;
       }
       .group-badge {
         font-size: 9px;
         padding: 1px 5px;
         border-radius: 4px;
-        font-weight: 600;
+        font-weight: 500;
       }
 
       /* Stats & Progress */
@@ -1202,104 +1186,101 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         grid-template-columns: repeat(4, 1fr);
         gap: 6px;
         margin-bottom: 10px;
-        background: rgba(30, 41, 59, 0.65);
-        padding: 8px 6px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        background: #19191b;
+        padding: 10px 6px;
+        border-radius: 10px;
+        border: 1px solid rgba(237, 237, 237, 0.08);
       }
       .stat-item {
         text-align: center;
       }
       .stat-num {
-        font-size: 14px;
-        font-weight: 800;
-        color: #f1f5f9;
+        font-size: 15px;
+        font-weight: 600;
+        color: #ededed;
         line-height: 1.2;
+        font-variant-numeric: tabular-nums;
       }
       .stat-label {
-        font-size: 9px;
-        color: #94a3b8;
-        text-transform: uppercase;
-        font-weight: 600;
+        font-size: 10px;
+        color: #85858b;
+        font-weight: 500;
         margin-top: 2px;
       }
       .message-box {
-        background: rgba(0, 0, 0, 0.35);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.08);
+        border-radius: 8px;
         padding: 9px 12px;
         font-size: 11px;
-        color: #cbd5e1;
+        color: #a1a1a6;
         margin-bottom: 10px;
-        min-height: 38px;
+        min-height: 36px;
         display: flex;
         align-items: center;
-        line-height: 1.35;
+        line-height: 1.4;
       }
       .progress-container {
-        height: 6px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 3px;
+        height: 4px;
+        background: #232325;
+        border-radius: 2px;
         overflow: hidden;
         margin-bottom: 12px;
       }
       .progress-bar {
         height: 100%;
-        background: linear-gradient(90deg, #3b82f6, #10b981);
-        transition: width 0.4s ease;
+        background: #2563eb;
+        transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       /* Buttons */
       .btn-row {
         display: flex;
         gap: 8px;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
       }
       .btn {
         flex: 1;
-        padding: 10px 14px;
+        height: 36px;
+        padding: 0 14px;
         border: none;
-        border-radius: 10px;
+        border-radius: 8px;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 600;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 7px;
-        transition: all 0.2s;
+        gap: 6px;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .btn-post-primary {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        color: white;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+        background: #2563eb;
+        color: #ffffff;
       }
       .btn-post-primary:hover {
-        background: linear-gradient(135deg, #1d4ed8, #1e40af);
-        transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.5);
+        background: #1d4ed8;
       }
       .btn-join-primary {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-        box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+        background: #ededed;
+        color: #141415;
       }
       .btn-join-primary:hover {
-        background: linear-gradient(135deg, #059669, #047857);
+        background: #d8d8dc;
       }
       .btn-pause {
-        background: #f59e0b;
-        color: #0f172a;
+        background: #e5a044;
+        color: #141415;
       }
       .btn-pause:hover {
-        background: #d97706;
+        background: #d4923a;
       }
       .btn-stop {
-        background: #ef4444;
-        color: white;
+        background: #e5484d;
+        color: #ffffff;
       }
       .btn-stop:hover {
-        background: #dc2626;
+        background: #cd3a3f;
       }
 
       /* Footer */
@@ -1307,55 +1288,60 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding-top: 8px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 10px;
+        border-top: 1px solid rgba(237, 237, 237, 0.08);
       }
       .link-btn {
         background: transparent;
         border: none;
-        color: #818cf8;
+        color: #60a5fa;
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        text-decoration: underline;
         padding: 2px 4px;
       }
-      .link-btn:hover { color: #a5b4fc; }
+      .link-btn:hover { color: #93c5fd; text-decoration: underline; }
     </style>
 
     <div class="dock-card">
       <!-- Header -->
       <div class="header">
         <div class="title-group">
-          <div class="badge-icon">⚡</div>
+          <div class="badge-icon">
+            <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="6" fill="#2563EB"/>
+              <path d="M8.5 10.5H15.5V17.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+              <path d="M9.5 18.5L18.5 9.5M18.5 9.5H12.5M18.5 9.5V15.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <div>
-            <div class="title" style="display: flex; align-items: center; gap: 6px;">
-              <span>Facebook Group Assistant</span>
-              <span style="font-size: 9px; font-weight: 700; background: rgba(37, 99, 235, 0.2); color: #60a5fa; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(37, 99, 235, 0.4);">TURBO 🚀</span>
-            </div>
+            <div class="title">Facebook Group Assistant</div>
             <div class="subtitle" title="${query ? query : 'Facebook Groups'}">
-              ${query ? `Search: "${query}"` : 'Group Search Results'}
+              ${query ? `Search: "${query}"` : 'Group search results'}
             </div>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 4px;">
           <div class="status-pill">
             <div class="status-dot"></div>
-            <span>${isCampaignRunning ? 'POSTING' : isCampaignPaused ? 'PAUSED' : isAutoJoinRunning ? 'JOINING' : state.status}</span>
+            <span>${isCampaignRunning ? 'Posting' : isCampaignPaused ? 'Paused' : isAutoJoinRunning ? 'Joining' : state.status.charAt(0) + state.status.slice(1).toLowerCase()}</span>
           </div>
-          <button id="agp-dock-min" class="icon-btn" title="Minimize">−</button>
-          <button id="agp-dock-close" class="icon-btn" title="Dismiss">✕</button>
+          <button id="agp-dock-min" class="icon-btn" title="Minimize">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+          <button id="agp-dock-close" class="icon-btn" title="Dismiss">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </div>
       </div>
 
       <!-- Mode Switcher Tabs -->
       <div class="tabs-nav">
         <button id="tab-post" class="tab-btn ${activeTab === 'POST_AND_JOIN' ? 'active' : ''}">
-          <span>🚀 Auto-Join & Post</span>
-          <span class="hot-badge">NEW</span>
+          <span>Auto-join & post</span>
         </button>
         <button id="tab-join" class="tab-btn ${activeTab === 'JOIN_ONLY' ? 'active' : ''}">
-          <span>⚡ Join Only</span>
+          <span>Join only</span>
         </button>
       </div>
 
@@ -1367,7 +1353,7 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         <div class="form-section">
           <div class="label-row">
             <label class="form-label">
-              <span>📝 Post Caption / Description *</span>
+              <span>Post caption</span>
             </label>
             <div style="display: flex; align-items: center; gap: 8px;">
               ${
@@ -1383,16 +1369,16 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
           <div class="design-toolbar">
             <!-- Row 1: Facebook Text Formatting Tools -->
             <div class="toolbar-row">
-              <button type="button" id="tb-h1" class="tb-btn" title="Heading 1 (বড় শিরোনাম - H1)">H1</button>
-              <button type="button" id="tb-h2" class="tb-btn" title="Heading 2 (মাঝারি শিরোনাম - H2)">H2</button>
-              <button type="button" id="tb-bold" class="tb-btn" title="Bold font (**text** - Works for Bengali, English, Emojis)"><strong>𝐁</strong> Bold</button>
-              <button type="button" id="tb-italic" class="tb-btn" title="Italic font (*text*)"><em style="font-style: italic; font-family: serif;">𝘐</em> Italic</button>
-              <button type="button" id="tb-strike" class="tb-btn" title="Strikethrough / কাটা দাগ (মূল্য ছাড়ে: ̶২̶,̶৫̶০̶০̶ ৳)" style="text-decoration: line-through;">S</button>
-              <button type="button" id="tb-bullets" class="tb-btn" title="Bullet list (বুলেট পয়েন্ট)"><span style="color: #60a5fa; margin-right: 2px;">•</span> Bullets</button>
-              <button type="button" id="tb-numbers" class="tb-btn" title="Numbered list (১. ২. ৩. নাম্বারিং)">1. List</button>
-              <button type="button" id="tb-quote" class="tb-btn" title="Blockquote (কোটেশন)">❞ Quote</button>
-              <select id="tb-select-style" class="tb-select" title="More Unicode Font Styles">
-                <option value="" disabled selected>🔤 Style</option>
+              <button type="button" id="tb-h1" class="tb-btn" title="Heading 1 (H1)">H1</button>
+              <button type="button" id="tb-h2" class="tb-btn" title="Heading 2 (H2)">H2</button>
+              <button type="button" id="tb-bold" class="tb-btn" title="Bold (**text**)"><strong>B</strong></button>
+              <button type="button" id="tb-italic" class="tb-btn" title="Italic (*text*)"><em style="font-style: italic; font-family: serif;">I</em></button>
+              <button type="button" id="tb-strike" class="tb-btn" title="Strikethrough" style="text-decoration: line-through;">S</button>
+              <button type="button" id="tb-bullets" class="tb-btn" title="Bullet list">• List</button>
+              <button type="button" id="tb-numbers" class="tb-btn" title="Numbered list">1. List</button>
+              <button type="button" id="tb-quote" class="tb-btn" title="Blockquote">Quote</button>
+              <select id="tb-select-style" class="tb-select" title="Unicode text styles">
+                <option value="" disabled selected>Style</option>
                 <option value="sans-bold">𝘀𝗮𝗹𝗲 (Sans Bold)</option>
                 <option value="sans-italic">𝘴𝘢𝘭𝘦 (Sans Italic)</option>
                 <option value="sans-bold-italic">𝙨𝙖𝙡𝙚 (Bold Italic)</option>
@@ -1409,27 +1395,28 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
                 <option value="square-black">🅰🅱🅲 (Black Square)</option>
                 <option value="small-caps">ѕᴍᴀʟʟ ᴄᴀᴘs (Small Caps)</option>
                 <option value="monospace">𝚜𝚊ｌ𝚎 (Monospace)</option>
-                <option value="normal">sale (Clear Style)</option>
+                <option value="normal">sale (Clear style)</option>
               </select>
             </div>
 
-            <!-- Row 2: Sales Tags, Dividers, Auto-Design & Live Preview -->
-            <div class="toolbar-row" style="justify-content: space-between; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 4px;">
+            <!-- Row 2: Sales Snippets, Dividers, Structure & Live Preview -->
+            <div class="toolbar-row" style="justify-content: space-between; border-top: 1px solid rgba(237, 237, 237, 0.08); padding-top: 5px;">
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px;">
-                <button type="button" id="tb-auto-design" class="tb-btn tb-btn-auto" title="১-ক্লিকে অটো-ডিজাইন (Italic Title, Spec Bullets & Condition Notes)">
-                  <span>✨ Auto-Design</span>
+                <button type="button" id="tb-auto-design" class="tb-btn tb-btn-auto" title="Structure listing copy">
+                  <span>Auto-format</span>
                 </button>
-                <select id="tb-select-sales" class="tb-select tb-select-sales" title="Insert Sales Elements (Price, Delivery, WhatsApp, Warranty)">
-                  <option value="" disabled selected>🏷️ 1-Click Sales Tags</option>
-                  ${SALES_SNIPPETS.map(s => `<option value="${s.id}">${s.icon} ${s.name}</option>`).join('')}
+                <select id="tb-select-sales" class="tb-select tb-select-sales" title="Insert listing details">
+                  <option value="" disabled selected>Snippets</option>
+                  ${SALES_SNIPPETS.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
                 </select>
-                <select id="tb-select-borders" class="tb-select" title="Insert Decorative Borders">
-                  <option value="" disabled selected>➖ Borders</option>
+                <select id="tb-select-borders" class="tb-select" title="Insert divider">
+                  <option value="" disabled selected>Dividers</option>
                   ${DECORATIVE_DIVIDERS.map(d => `<option value="${d.value}">${d.name}</option>`).join('')}
                 </select>
               </div>
-              <button type="button" id="tb-btn-preview" class="tb-btn ${showLivePreview ? 'active' : ''}" title="Toggle Live Facebook Post Preview">
-                <span>${showLivePreview ? '👁️ Hide' : '👁️ FB Preview'}</span>
+              <button type="button" id="tb-btn-preview" class="tb-btn ${showLivePreview ? 'active' : ''}" title="Toggle Facebook post preview">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <span>${showLivePreview ? 'Hide preview' : 'Preview'}</span>
               </button>
             </div>
           </div>
@@ -1437,7 +1424,7 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
           <textarea
             id="agp-caption-input"
             class="caption-input"
-            placeholder="What are you posting? Write your full listing caption, details, price, phone number...&#10;&#10;Use H1, H2, Bold, Italic, Bullets, Sales Tags above to design your caption!"
+            placeholder="Write your listing caption, details, price, and contact number..."
           >${draftCaption}</textarea>
 
           <!-- Live Facebook Post Preview Card -->
@@ -1445,19 +1432,21 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
             showLivePreview
               ? `
             <div class="fb-preview-card" id="agp-preview-card">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(237, 237, 237, 0.08);">
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; font-size: 15px;">👤</div>
+                  <div style="width: 30px; height: 30px; border-radius: 50%; background: #232325; border: 1px solid rgba(237,237,237,0.1); display: flex; align-items: center; justify-content: center; color: #a1a1a6;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                  </div>
                   <div>
-                    <div style="font-size: 12px; font-weight: 700; color: #ffffff;">Your Facebook Profile</div>
-                    <div style="font-size: 10px; color: #94a3b8; display: flex; align-items: center; gap: 4px;">
+                    <div style="font-size: 12px; font-weight: 600; color: #ededed;">Your Facebook profile</div>
+                    <div style="font-size: 10px; color: #85858b; display: flex; align-items: center; gap: 4px;">
                       <span>Just now</span>
                       <span>·</span>
-                      <span>👥 Public Group</span>
+                      <span>Public group</span>
                     </div>
                   </div>
                 </div>
-                <span style="font-size: 9px; font-weight: 700; background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); padding: 2px 6px; border-radius: 12px;">FB PREVIEW</span>
+                <span style="font-size: 10px; font-weight: 500; background: #232325; color: #a1a1a6; border: 1px solid rgba(237, 237, 237, 0.08); padding: 2px 6px; border-radius: 4px;">Preview</span>
               </div>
               <div id="agp-preview-body" style="word-break: break-word;">
                 ${renderPreviewCaptionHtml(draftCaption)}
@@ -1465,7 +1454,7 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
               ${
                 draftPhotos.length > 0
                   ? `
-                <div style="margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #000; max-height: 120px; display: flex; align-items: center; justify-content: center;">
+                <div style="margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(237,237,237,0.08); background: #0f0f10; max-height: 120px; display: flex; align-items: center; justify-content: center;">
                   ${
                     isVideoMedia(draftPhotos[0])
                       ? `<video src="${draftPhotos[0]}#t=0.1" style="max-height: 120px; width: 100%; object-fit: cover;" muted></video>`
@@ -1475,10 +1464,10 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
                 `
                   : ''
               }
-              <div style="display: flex; align-items: center; justify-content: space-around; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: #94a3b8; font-weight: 600;">
-                <span>👍 Like</span>
-                <span>💬 Comment</span>
-                <span>↗ Share</span>
+              <div style="display: flex; align-items: center; justify-content: space-around; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(237, 237, 237, 0.08); font-size: 11px; color: #85858b; font-weight: 500;">
+                <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>Like</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Comment</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="15 17 20 12 15 7"></polyline><path d="M4 18v-2a4 4 0 0 1 4-4h12"></path></svg>Share</span>
               </div>
             </div>
             `
@@ -1490,11 +1479,11 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         <div class="form-section">
           <div class="label-row">
             <label class="form-label">
-              <span>📸🎥 Product Photos & Videos (${mediaSummaryLabel} Added)</span>
+              <span>Media (${mediaSummaryLabel} added)</span>
             </label>
             ${
               draftPhotos.length > 0
-                ? `<button id="btn-clear-photos" class="action-link">Remove All</button>`
+                ? `<button id="btn-clear-photos" class="action-link">Remove all</button>`
                 : ''
             }
           </div>
@@ -1517,15 +1506,17 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
                         ? `
                         <video src="${photo}#t=0.1" class="photo-thumb-img photo-thumb-video" muted playsinline preload="metadata" onloadedmetadata="this.currentTime=0.1"></video>
                         <div class="media-video-overlay">
-                          <span class="media-video-badge">▶ VIDEO</span>
+                          <span class="media-video-badge">Video</span>
                         </div>
                         `
                         : `
                         <img src="${photo}" class="photo-thumb-img" alt="Photo ${idx + 1}" />
                         `
                     }
-                    <span class="media-index-pill">#${idx + 1}</span>
-                    <button class="photo-remove-btn" data-index="${idx}" title="Remove">✕</button>
+                    <span class="media-index-pill">${String(idx + 1).padStart(2, '0')}</span>
+                    <button class="photo-remove-btn" data-index="${idx}" title="Remove">
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
                   </div>
                 `;
                 }
@@ -1537,20 +1528,16 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
                 ? `
                 <div class="media-uploading-card">
                   <div class="media-spinner"></div>
-                  <span>Uploading...</span>
+                  <span>Uploading</span>
                 </div>
                 `
                 : ''
             }
 
-            <button id="btn-trigger-upload" class="btn-add-photos" title="Add photos and videos together (ছবি ও ভিডিও একসাথে যোগ করুন)">
-              <div style="font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 4px;">
-                <span>📷</span>
-                <span style="font-size: 11px; opacity: 0.7;">+</span>
-                <span>🎥</span>
-              </div>
-              <span style="font-weight: 700; color: #f1f5f9;">+ Add Photos/Video</span>
-              <span style="font-size: 9px; color: #94a3b8; font-weight: normal;">(ছবি ও ভিডিও একসাথে)</span>
+            <button id="btn-trigger-upload" class="btn-add-photos" title="Add photos and videos">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              <span style="font-weight: 500; color: #ededed;">Add media</span>
+              <span style="font-size: 9px; color: #85858b;">Photos or video</span>
             </button>
           </div>
         </div>
@@ -1558,30 +1545,30 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
         <!-- Options: Targeting & Delay -->
         <div class="options-grid">
           <div>
-            <div class="form-label" style="margin-bottom: 4px;">Target Groups</div>
+            <div class="form-label" style="margin-bottom: 4px;">Target groups</div>
             <select id="agp-select-target" class="select-box">
-              <option value="0" ${targetGroupCount === 0 ? 'selected' : ''}>All Found (${detectedGroupCount})</option>
-              <option value="5" ${targetGroupCount === 5 ? 'selected' : ''}>Top 5 Groups</option>
-              <option value="10" ${targetGroupCount === 10 ? 'selected' : ''}>Top 10 Groups</option>
-              <option value="20" ${targetGroupCount === 20 ? 'selected' : ''}>Top 20 Groups</option>
+              <option value="0" ${targetGroupCount === 0 ? 'selected' : ''}>All found (${detectedGroupCount})</option>
+              <option value="5" ${targetGroupCount === 5 ? 'selected' : ''}>Top 5 groups</option>
+              <option value="10" ${targetGroupCount === 10 ? 'selected' : ''}>Top 10 groups</option>
+              <option value="20" ${targetGroupCount === 20 ? 'selected' : ''}>Top 20 groups</option>
             </select>
           </div>
           <div>
-            <div class="form-label" style="margin-bottom: 4px;">Pacing Delay (স্পিড)</div>
+            <div class="form-label" style="margin-bottom: 4px;">Pacing delay</div>
             <select id="agp-select-delay" class="select-box">
-              <option value="0" ${pacingDelaySec === 0 ? 'selected' : ''}>⚡ Turbo (0s Delay - Super Fast)</option>
-              <option value="1" ${pacingDelaySec === 1 ? 'selected' : ''}>⚡ 1 Sec (Ultra Fast)</option>
-              <option value="3" ${pacingDelaySec === 3 ? 'selected' : ''}>3 Sec (Fast)</option>
-              <option value="5" ${pacingDelaySec === 5 ? 'selected' : ''}>5 Sec (Normal)</option>
-              <option value="10" ${pacingDelaySec === 10 ? 'selected' : ''}>10 Seconds</option>
+              <option value="0" ${pacingDelaySec === 0 ? 'selected' : ''}>0s delay (Immediate)</option>
+              <option value="1" ${pacingDelaySec === 1 ? 'selected' : ''}>1s delay</option>
+              <option value="3" ${pacingDelaySec === 3 ? 'selected' : ''}>3s delay</option>
+              <option value="5" ${pacingDelaySec === 5 ? 'selected' : ''}>5s delay</option>
+              <option value="10" ${pacingDelaySec === 10 ? 'selected' : ''}>10s delay</option>
             </select>
           </div>
         </div>
 
         <!-- Discovered Groups Accordion -->
         <div id="btn-toggle-groups" class="groups-preview-toggle">
-          <span>👥 Found on Search Page: <strong style="color: #60a5fa;">${detectedGroupCount} Groups</strong></span>
-          <span>${isGroupsListExpanded ? '▲ Hide' : '▼ View List'}</span>
+          <span>Found on search page: <strong style="color: #ededed; font-weight: 600;">${detectedGroupCount}</strong> groups</span>
+          <span>${isGroupsListExpanded ? 'Hide' : 'View list'}</span>
         </div>
         ${
           isGroupsListExpanded
@@ -1596,14 +1583,14 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
                     <span style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${s.item.name}">
                       ${s.item.name}
                     </span>
-                    <span class="group-badge" style="background: ${s.item.privacy === 'PUBLIC' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)'}; color: ${s.item.privacy === 'PUBLIC' ? '#34d399' : '#fbbf24'};">
-                      ${s.item.privacy}
+                    <span class="group-badge" style="background: ${s.item.privacy === 'PUBLIC' ? 'rgba(76, 195, 138, 0.14)' : 'rgba(229, 160, 68, 0.14)'}; color: ${s.item.privacy === 'PUBLIC' ? '#4cc38a' : '#e5a044'};">
+                      ${s.item.privacy === 'PUBLIC' ? 'Public' : 'Private'}
                     </span>
                   </div>
                 `
                     )
                     .join('')
-                : `<div style="text-align: center; color: #64748b; font-size: 11px; padding: 10px;">Scrolling page to detect group cards...</div>`
+                : `<div style="text-align: center; color: #85858b; font-size: 11px; padding: 10px;">Scrolling page to detect group cards...</div>`
             }
           </div>
         `
@@ -1631,13 +1618,14 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
           ${
             !campaignState.isRunning && !isCampaignPaused
               ? `<button id="btn-start-campaign" class="btn btn-post-primary">
-                   <span>🚀</span> Start Join & Post (${targetGroupCount > 0 ? targetGroupCount : detectedGroupCount} Groups)
+                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                   <span>Start join and post (${targetGroupCount > 0 ? targetGroupCount : detectedGroupCount})</span>
                  </button>`
               : campaignState.isRunning
-              ? `<button id="btn-pause-campaign" class="btn btn-pause">⏸ Pause</button>
-                 <button id="btn-stop-campaign" class="btn btn-stop">⏹ Stop</button>`
-              : `<button id="btn-resume-campaign" class="btn btn-post-primary">▶ Resume</button>
-                 <button id="btn-stop-campaign" class="btn btn-stop">⏹ Stop</button>`
+              ? `<button id="btn-pause-campaign" class="btn btn-pause">Pause</button>
+                 <button id="btn-stop-campaign" class="btn btn-stop">Stop</button>`
+              : `<button id="btn-resume-campaign" class="btn btn-post-primary">Resume</button>
+                 <button id="btn-stop-campaign" class="btn btn-stop">Stop</button>`
           }
         </div>
         `
@@ -1649,34 +1637,35 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
             <div class="stat-label">Found</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="color: #34d399;">${state.joinedCount}</div>
+            <div class="stat-num" style="color: #4cc38a;">${state.joinedCount}</div>
             <div class="stat-label">Joined</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="color: #fbbf24;">${state.requestedCount}</div>
+            <div class="stat-num" style="color: #e5a044;">${state.requestedCount}</div>
             <div class="stat-label">Pending</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="color: #a78bfa;">${state.alreadyJoinedCount}</div>
+            <div class="stat-num" style="color: #ededed;">${state.alreadyJoinedCount}</div>
             <div class="stat-label">Member</div>
           </div>
         </div>
 
         <div class="message-box">
-          ${state.message || 'Ready to auto-join all groups on this search page and save them to your list.'}
+          ${state.message || 'Ready to join discovered groups on this search page and save them to your directory.'}
         </div>
 
         <div class="btn-row">
           ${
             !isAutoJoinRunning && state.status !== 'PAUSED'
               ? `<button id="btn-start-join" class="btn btn-join-primary">
-                   <span>▶</span> Auto-Join All Groups
+                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                   <span>Auto-join all groups</span>
                  </button>`
               : isAutoJoinRunning
-              ? `<button id="btn-pause-join" class="btn btn-pause">⏸ Pause</button>
-                 <button id="btn-stop-join" class="btn btn-stop">⏹ Stop</button>`
-              : `<button id="btn-resume-join" class="btn btn-join-primary">▶ Resume</button>
-                 <button id="btn-stop-join" class="btn btn-stop">⏹ Stop</button>`
+              ? `<button id="btn-pause-join" class="btn btn-pause">Pause</button>
+                 <button id="btn-stop-join" class="btn btn-stop">Stop</button>`
+              : `<button id="btn-resume-join" class="btn btn-join-primary">Resume</button>
+                 <button id="btn-stop-join" class="btn btn-stop">Stop</button>`
           }
         </div>
         `
@@ -1684,8 +1673,8 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
 
       <!-- Footer Actions -->
       <div class="footer-actions">
-        <span style="font-size: 10px; color: #64748b;">Groups auto-saved to database</span>
-        <button id="btn-view-groups" class="link-btn">View My Groups / Queue ↗</button>
+        <span style="font-size: 10px; color: #85858b;">Groups saved locally</span>
+        <button id="btn-view-groups" class="link-btn">View groups and queue</button>
       </div>
     </div>
   `;
@@ -1819,7 +1808,7 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
       saveDraftToStorage();
       captionEl.focus();
     }
-    showDockToast('🏷️ Heading 1 (H1)');
+    showDockToast('Heading 1 applied');
     const countEl = shadowRoot?.querySelector('.char-count');
     if (countEl) countEl.textContent = `${draftCaption.length} chars`;
     const previewBody = shadowRoot?.getElementById('agp-preview-body');
@@ -1846,7 +1835,7 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
       saveDraftToStorage();
       captionEl.focus();
     }
-    showDockToast('🏷️ Heading 2 (H2)');
+    showDockToast('Heading 2 applied');
     const countEl = shadowRoot?.querySelector('.char-count');
     if (countEl) countEl.textContent = `${draftCaption.length} chars`;
     const previewBody = shadowRoot?.getElementById('agp-preview-body');
@@ -1855,52 +1844,52 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
 
   shadowRoot.getElementById('tb-bold')?.addEventListener('click', () => {
     applyTextTransform(txt => applyBold(txt), '****');
-    showDockToast('𝐁 Bold (**text**)');
+    showDockToast('Bold applied');
   });
 
   shadowRoot.getElementById('tb-italic')?.addEventListener('click', () => {
     applyTextTransform(txt => applyItalic(txt), '**');
-    showDockToast('𝘐 Italic (*text*)');
+    showDockToast('Italic applied');
   });
 
   shadowRoot.getElementById('tb-strike')?.addEventListener('click', () => {
     applyTextTransform(txt => applyTextStyle(txt, 'strikethrough'));
-    showDockToast('Strikethrough / কাটা দাগ');
+    showDockToast('Strikethrough applied');
   });
 
   shadowRoot.getElementById('tb-bullets')?.addEventListener('click', () => {
     applyTextTransform(txt => applyBulletList(txt), '\n  • ');
-    showDockToast('• Bullets');
+    showDockToast('Bullet list applied');
   });
 
   shadowRoot.getElementById('tb-numbers')?.addEventListener('click', () => {
     applyTextTransform(txt => applyNumberedList(txt), '\n  1. ');
-    showDockToast('1. Numbered List');
+    showDockToast('Numbered list applied');
   });
 
   shadowRoot.getElementById('tb-quote')?.addEventListener('click', () => {
     applyTextTransform(txt => applyBlockquote(txt), '\n> ');
-    showDockToast('❞ Quote');
+    showDockToast('Blockquote applied');
   });
 
   const styleSelect = shadowRoot.getElementById('tb-select-style') as HTMLSelectElement | null;
   styleSelect?.addEventListener('change', () => {
     if (styleSelect.value) {
       applyTextTransform(txt => applyTextStyle(txt, styleSelect.value as FontStyleType));
-      showDockToast(`Applied ${styleSelect.value}!`);
+      showDockToast(`Applied ${styleSelect.value}`);
       styleSelect.value = '';
     }
   });
 
   shadowRoot.getElementById('tb-auto-design')?.addEventListener('click', () => {
     if (!draftCaption.trim()) {
-      showDockToast('⚠️ আগে ক্যাপশন লিখুন (Type caption first)');
+      showDockToast('Type a caption first');
       return;
     }
     draftCaption = autoBeautifyCaption(draftCaption);
     if (captionEl) captionEl.value = draftCaption;
     saveDraftToStorage();
-    showDockToast('✨ 1-Click Auto-Design Applied!');
+    showDockToast('Caption structured');
     const countEl = shadowRoot?.querySelector('.char-count');
     if (countEl) countEl.textContent = `${draftCaption.length} chars`;
     const previewBody = shadowRoot?.getElementById('agp-preview-body');
@@ -1925,7 +1914,7 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
         draftCaption = next;
         captionEl.value = draftCaption;
         saveDraftToStorage();
-        showDockToast(`Inserted ${snip.name}!`);
+        showDockToast(`Inserted ${snip.name}`);
         captionEl.focus();
         captionEl.setSelectionRange(start + sepBefore.length + contentToInsert.length + 1, start + sepBefore.length + contentToInsert.length + 1);
         const countEl = shadowRoot?.querySelector('.char-count');
@@ -1950,7 +1939,7 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
       draftCaption = before + sepBefore + dividerText + sepAfter + after;
       captionEl.value = draftCaption;
       saveDraftToStorage();
-      showDockToast('➖ Border inserted!');
+      showDockToast('Divider inserted');
       captionEl.focus();
       captionEl.setSelectionRange(start + sepBefore.length + dividerText.length + sepAfter.length, start + sepBefore.length + dividerText.length + sepAfter.length);
       const countEl = shadowRoot?.querySelector('.char-count');
@@ -2167,7 +2156,7 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
 async function launchPostCampaign(state: AutoJoinState, initialConfig?: AutoJoinConfig) {
   // Validate input
   if (!draftCaption.trim() && draftPhotos.length === 0) {
-    campaignState.message = '⚠️ অনুগ্রহ করে পোস্টের ক্যাপশন অথবা অন্তত একটি ছবি/ভিডিও যুক্ত করুন (Please add caption, photos or video).';
+    campaignState.message = 'Add a caption, photo, or video before starting.';
     updateDockContent(state, initialConfig);
     return;
   }
@@ -2180,7 +2169,7 @@ async function launchPostCampaign(state: AutoJoinState, initialConfig?: AutoJoin
   while (scanned.length < targetDesired && scrollAttempts < 3) {
     scrollAttempts++;
     campaignState.status = 'SCANNING';
-    campaignState.message = `🔍 Scanning search results... Found ${scanned.length}/${targetDesired} groups...`;
+    campaignState.message = `Scanning search results (${scanned.length}/${targetDesired} groups)...`;
     updateDockContent(state, initialConfig);
     window.scrollBy({ top: 1000, behavior: 'smooth' });
     await new Promise(r => setTimeout(r, 400));
@@ -2189,7 +2178,7 @@ async function launchPostCampaign(state: AutoJoinState, initialConfig?: AutoJoin
 
   if (scanned.length === 0) {
     campaignState.status = 'ERROR';
-    campaignState.message = '⚠️ কোনো ফেসবুক গ্রুপ পাওয়া যায়নি। পেজটি স্ক্রোল করুন অথবা সার্চ লিঙ্ক চেক করুন।';
+    campaignState.message = 'No Facebook groups detected. Scroll the page or check the search link.';
     updateDockContent(state, initialConfig);
     return;
   }
@@ -2244,7 +2233,7 @@ async function launchPostCampaign(state: AutoJoinState, initialConfig?: AutoJoin
   campaignState.completed = 0;
   campaignState.failed = 0;
   campaignState.skipped = 0;
-  campaignState.message = `⚡ Super Fast Turbo Campaign Started! Visiting & posting to ${groupIds.length} groups...`;
+  campaignState.message = `Queue started: visiting and posting to ${groupIds.length} groups`;
   updateDockContent(state, initialConfig);
   startCampaignPolling();
 
@@ -2290,9 +2279,10 @@ async function launchPostCampaign(state: AutoJoinState, initialConfig?: AutoJoin
       const existingMap = new Map(existing.map(g => [g.groupId ? g.groupId.toLowerCase() : g.id.toLowerCase(), g]));
       const toSave: Group[] = [];
       for (const tg of targetGroups) {
-        if (!existingMap.has(tg.groupId.toLowerCase())) {
+        const key = tg.groupId ? tg.groupId.toLowerCase() : tg.id.toLowerCase();
+        if (!existingMap.has(key)) {
           toSave.push(tg);
-          existingMap.set(tg.groupId.toLowerCase(), tg);
+          existingMap.set(key, tg);
         }
       }
       if (toSave.length > 0) {

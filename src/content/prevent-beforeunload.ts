@@ -108,6 +108,8 @@ import { convertToRichHtml, deduplicateRepeatedCaption } from '../utils/text-sty
       notifyUrlChange();
       return ret;
     };
+    window.addEventListener('popstate', notifyUrlChange);
+    window.addEventListener('hashchange', notifyUrlChange);
   } catch (_) {}
 
   // 3. High-Fidelity Main World Caption Injector for Facebook's Lexical Editor
@@ -134,6 +136,12 @@ import { convertToRichHtml, deduplicateRepeatedCaption } from '../utils/text-sty
           'div[data-lexical-editor="true"][contenteditable="true"]',
           'div[role="textbox"][contenteditable="true"]:not([aria-label*="comment" i]):not([aria-label*="মন্তব্য" i])',
           'div[data-editor="true"]',
+          'textarea[name="xc_message"]',
+          'textarea[name="status"]',
+          'div[role="dialog"] textarea',
+          'form[action*="/composer/"] textarea',
+          'textarea[placeholder*="Write something" i]',
+          'textarea[aria-label*="Write something" i]',
         ];
 
         let editor: HTMLElement | null = null;
@@ -154,6 +162,26 @@ import { convertToRichHtml, deduplicateRepeatedCaption } from '../utils/text-sty
             messageId: messageId,
             success: false,
             reason: 'Editor not found in MAIN world',
+          }, '*');
+          return;
+        }
+
+        // Handle native <textarea> on m.facebook.com / mobile layouts cleanly
+        if (editor instanceof HTMLTextAreaElement) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+          editor.focus();
+          if (setter) {
+            setter.call(editor, caption);
+          } else {
+            editor.value = caption;
+          }
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: caption }));
+          editor.dispatchEvent(new Event('change', { bubbles: true }));
+          window.postMessage({
+            type: 'AGP_MAIN_INJECT_CAPTION_RESPONSE',
+            messageId: messageId,
+            success: editor.value.trim().length > 0,
+            charCount: editor.value.trim().length,
           }, '*');
           return;
         }

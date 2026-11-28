@@ -36,17 +36,15 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
 }) => {
   const toast = useToast();
 
-  // Inputs
   const [productName, setProductName] = useState('Yamaha FZS V3 (Matte Black)');
-  const [productDetails, setProductDetails] = useState('First owner, carefully driven 14,000 km, digital number plate, smart card available, no scratch or accident history.');
+  const [productDetails, setProductDetails] = useState('First owner, 14,000 km driven, digital number plate, smart card available, no accident history.');
   const [price, setPrice] = useState('2,15,000 BDT');
-  const [condition, setCondition] = useState('Mint / Pre-owned');
+  const [condition, setCondition] = useState('Pre-owned');
   const [location, setLocation] = useState('Mirpur, Dhaka');
-  const [targetAudience, setTargetAudience] = useState('Local bike enthusiasts & commuters');
+  const [targetAudience, setTargetAudience] = useState('Local commuters');
   const [language, setLanguage] = useState<AILanguage>(settings.ai.defaultLanguage || 'Bangla');
   const [style, setStyle] = useState<AIStyle>(settings.ai.defaultStyle || 'Marketplace');
 
-  // Output & State
   const [generatedCaption, setGeneratedCaption] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [lastDurationMs, setLastDurationMs] = useState<number | undefined>();
@@ -57,7 +55,7 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
 
   const handleGenerate = async (operation: AIOperation = 'generate', targetLang?: AILanguage) => {
     if (!productName.trim()) {
-      toast.error('Product Name is required');
+      toast.error('Product name is required');
       return;
     }
 
@@ -105,7 +103,7 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
     const ok = await copyToClipboard(generatedCaption);
     if (ok) {
       setCopied(true);
-      toast.success('Caption copied to clipboard!');
+      toast.success('Caption copied to clipboard');
       setTimeout(() => setCopied(false), 2000);
     }
   };
@@ -114,162 +112,158 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
     if (!generatedCaption) return;
     if (onApplyCaptionToPost) {
       onApplyCaptionToPost(generatedCaption);
-      toast.success('Caption applied to post!');
+      toast.success('Caption applied to post');
     }
     onNavigateTab('composer');
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Config Status Card */}
-      <div className="flex items-center justify-between p-4 bg-slate-900 border border-slate-800 rounded-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
-            <Sparkles size={18} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">AI Caption Generator</span>
-              <Badge variant="purple">
-                {settings.ai.provider.toUpperCase()} • {settings.ai.model}
-              </Badge>
+      <Card bodyClassName="p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-surface-raised border border-hairline text-ink-secondary flex items-center justify-center flex-shrink-0">
+              <Sparkles size={16} strokeWidth={1.5} />
             </div>
-            <p className="text-xs text-slate-400">
-              Provider endpoint: {settings.ai.endpoint}
-            </p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-medium text-ink-primary">AI caption generator</span>
+                <Badge variant="info" size="sm" dot={false}>
+                  {settings.ai.provider} · {settings.ai.model}
+                </Badge>
+              </div>
+              <p className="text-xs font-mono text-ink-muted truncate mt-0.5">
+                {settings.ai.endpoint}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          icon={<SettingsIcon size={14} />}
-          onClick={() => onNavigateTab('settings')}
-        >
-          Configure AI API
-        </Button>
-      </div>
-
-      {!isConfigured && (
-        <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={18} className="text-amber-400 flex-shrink-0" />
-            <span>
-              Your <strong>{settings.ai.provider.toUpperCase()} API key</strong> is not set. Please add your key in Settings to generate live captions.
-            </span>
-          </div>
           <Button
+            variant="outline"
             size="sm"
-            variant="primary"
+            icon={<SettingsIcon size={14} strokeWidth={1.5} />}
             onClick={() => onNavigateTab('settings')}
           >
-            Open Settings
+            Configure API
+          </Button>
+        </div>
+      </Card>
+
+      {!isConfigured && (
+        <div className="p-4 bg-semantic-warning/10 border border-semantic-warning/25 rounded-xl text-ink-primary text-xs flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle size={16} strokeWidth={1.5} className="text-semantic-warning flex-shrink-0" />
+            <span>
+              Your <strong className="font-medium">{settings.ai.provider.toUpperCase()}</strong> API key is not configured. Add a key in Settings to generate captions.
+            </span>
+          </div>
+          <Button size="sm" variant="primary" onClick={() => onNavigateTab('settings')}>
+            Open settings
           </Button>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Inputs form */}
         <div className="lg:col-span-6 space-y-4">
-          <Card title="Product & Tone Inputs" subtitle="Provide parameters for the AI copywriter">
+          <Card title="Product details" subtitle="Parameters used to draft the listing caption">
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">Product Name *</label>
+                <label className="block text-ink-secondary font-medium mb-1">Product name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Yamaha FZS V3 FI ABS"
+                  placeholder="Yamaha FZS V3 FI ABS"
                   value={productName}
                   onChange={e => setProductName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Price</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Price</label>
                   <input
                     type="text"
-                    placeholder="e.g. 2,15,000 BDT"
+                    placeholder="2,15,000 BDT"
                     value={price}
                     onChange={e => setPrice(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Condition</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Condition</label>
                   <input
                     type="text"
-                    placeholder="e.g. Mint, Brand New, Used"
+                    placeholder="Pre-owned"
                     value={condition}
                     onChange={e => setCondition(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">Product Details & Perks</label>
+                <label className="block text-ink-secondary font-medium mb-1">Specifications and notes</label>
                 <textarea
                   rows={3}
-                  placeholder="Specifications, warranty, papers, accessories included..."
+                  placeholder="Warranty, documents, accessories included"
                   value={productDetails}
                   onChange={e => setProductDetails(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-surface-bg border border-hairline rounded-lg p-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Location</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Location</label>
                   <input
                     type="text"
-                    placeholder="e.g. Mirpur, Dhaka"
+                    placeholder="Mirpur, Dhaka"
                     value={location}
                     onChange={e => setLocation(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Target Audience</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Audience</label>
                   <input
                     type="text"
-                    placeholder="e.g. Daily commuters, students"
+                    placeholder="Daily commuters"
                     value={targetAudience}
                     onChange={e => setTargetAudience(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Language</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Language</label>
                   <select
                     value={language}
                     onChange={e => setLanguage(e.target.value as AILanguage)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   >
                     <option value="Bangla">Bangla (বাংলা)</option>
-                    <option value="Banglish">Banglish (Phonetic English)</option>
+                    <option value="Banglish">Banglish</option>
                     <option value="English">English</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Writing Style</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Writing style</label>
                   <select
                     value={style}
                     onChange={e => setStyle(e.target.value as AIStyle)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   >
-                    <option value="Marketplace">Marketplace (Direct & Catchy)</option>
+                    <option value="Marketplace">Marketplace</option>
                     <option value="Professional">Professional</option>
-                    <option value="Friendly">Friendly & Personal</option>
-                    <option value="Sales">Sales & Urgent</option>
-                    <option value="Short">Short & Punchy</option>
+                    <option value="Friendly">Friendly</option>
+                    <option value="Sales">Sales</option>
+                    <option value="Short">Short</option>
                     <option value="Minimal">Minimal</option>
                     <option value="Detailed">Detailed</option>
                   </select>
@@ -277,31 +271,30 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
               </div>
 
               <Button
-                variant="primary"
+                variant="accent"
                 size="md"
-                className="w-full mt-3"
-                icon={<Sparkles size={16} />}
+                className="w-full"
+                icon={<Sparkles size={15} strokeWidth={1.5} />}
                 isLoading={isLoading}
                 onClick={() => handleGenerate('generate')}
               >
-                Generate Caption
+                Generate caption
               </Button>
             </div>
           </Card>
         </div>
 
-        {/* Right Output & Quick Modifiers */}
         <div className="lg:col-span-6 space-y-4">
           <Card
-            title="Generated Caption"
-            subtitle={lastDurationMs ? `Generated in ${lastDurationMs}ms` : 'Ready to post'}
+            title="Generated caption"
+            subtitle={lastDurationMs ? `Completed in ${lastDurationMs}ms` : 'Ready to edit'}
             headerAction={
               generatedCaption ? (
                 <div className="flex items-center gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                    icon={copied ? <Check size={14} strokeWidth={1.5} className="text-semantic-positive" /> : <Copy size={14} strokeWidth={1.5} />}
                     onClick={handleCopy}
                   >
                     {copied ? 'Copied' : 'Copy'}
@@ -309,10 +302,10 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
                   <Button
                     variant="primary"
                     size="sm"
-                    icon={<ArrowRight size={13} />}
+                    icon={<ArrowRight size={14} strokeWidth={1.5} />}
                     onClick={handleApplyToComposer}
                   >
-                    Use in Post
+                    Use in post
                   </Button>
                 </div>
               ) : null
@@ -320,29 +313,28 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
           >
             <div className="space-y-4">
               {errorMessage && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-300 rounded-lg text-xs">
+                <div className="p-3 bg-semantic-negative/10 border border-semantic-negative/25 text-semantic-negative rounded-lg text-xs">
                   {errorMessage}
                 </div>
               )}
 
               <textarea
                 rows={10}
-                placeholder="Generated AI caption will appear here. You can also edit it directly in this box..."
+                placeholder="Generated caption will appear here"
                 value={generatedCaption}
                 onChange={e => setGeneratedCaption(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-200 leading-relaxed font-sans focus:outline-none focus:border-indigo-500 resize-y"
+                className="w-full bg-surface-bg border border-hairline rounded-xl p-4 text-xs text-ink-primary leading-relaxed font-sans focus:outline-none focus:border-accent-soft resize-y"
               />
 
-              {/* Quick AI Modifiers Toolbar */}
               <div>
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  One-Click AI Refinements
+                <span className="block text-xs text-ink-secondary font-medium mb-2">
+                  Refinements
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<RefreshCw size={12} />}
+                    icon={<RefreshCw size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => handleGenerate('regenerate')}
                   >
@@ -351,7 +343,7 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Minimize2 size={12} />}
+                    icon={<Minimize2 size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => handleGenerate('shorten')}
                   >
@@ -360,7 +352,7 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Maximize2 size={12} />}
+                    icon={<Maximize2 size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => handleGenerate('expand')}
                   >
@@ -369,7 +361,7 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Briefcase size={12} />}
+                    icon={<Briefcase size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => handleGenerate('make_professional')}
                   >
@@ -378,16 +370,16 @@ export const AICaptionGenerator: React.FC<AICaptionGeneratorProps> = ({
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Smile size={12} />}
+                    icon={<Smile size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => handleGenerate('make_natural')}
                   >
-                    Make Natural
+                    Natural
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Languages size={12} />}
+                    icon={<Languages size={13} strokeWidth={1.5} />}
                     disabled={!generatedCaption || isLoading}
                     onClick={() => {
                       const nextLang: AILanguage = language === 'Bangla' ? 'English' : 'Bangla';

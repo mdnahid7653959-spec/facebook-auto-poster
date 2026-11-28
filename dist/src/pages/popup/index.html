@@ -2,37 +2,49 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=390, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#141415" />
     <title>AI Group Poster</title>
     <link rel="icon" type="image/png" href="/icons/icon32.png" />
     <style>
       html, body {
-        width: 390px !important;
-        height: 580px !important;
-        min-width: 390px !important;
-        min-height: 580px !important;
-        max-width: 390px !important;
-        max-height: 580px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: hidden !important;
-        background-color: #0f172a;
+        width: 390px;
+        height: 580px;
+        min-width: 390px;
+        min-height: 580px;
+        max-width: 390px;
+        max-height: 580px;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background-color: #141415;
       }
       #root {
-        width: 390px !important;
-        height: 580px !important;
-        min-width: 390px !important;
-        min-height: 580px !important;
-        overflow: hidden !important;
+        width: 390px;
+        height: 580px;
+        min-width: 390px;
+        min-height: 580px;
+        overflow: hidden;
+      }
+      @media (pointer: coarse), (hover: none) {
+        html, body, #root {
+          width: 100% !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+          height: 100dvh !important;
+          min-height: 100dvh !important;
+          max-height: none !important;
+          overflow-x: hidden !important;
+          overflow-y: auto !important;
+        }
       }
     </style>
-    <script type="module" crossorigin src="/assets/popup-DUg0vm6X.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/globals-seYhEK6r.js">
-    <link rel="modulepreload" crossorigin href="/assets/ai-service-BkxRmu0U.js">
-    <link rel="stylesheet" crossorigin href="/assets/globals-D0lVSSfe.css">
+    <script type="module" crossorigin src="/assets/popup-CTq2voS9.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/globals-CdB3dswK.js">
+    <link rel="modulepreload" crossorigin href="/assets/ai-service-CC_RDlQV.js">
+    <link rel="stylesheet" crossorigin href="/assets/globals-OugEzqZV.css">
   </head>
-  <body class="bg-slate-950 text-slate-100 m-0 p-0 overflow-hidden">
+  <body class="bg-surface-bg text-ink-primary m-0 p-0 overflow-hidden">
     <div id="root"></div>
   </body>
 </html>

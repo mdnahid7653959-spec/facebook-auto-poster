@@ -44,7 +44,7 @@ function closeAndStopEverything() {
   // Stop background queue execution immediately
   try {
     chrome.runtime.sendMessage({ type: 'STOP_QUEUE' });
-  } catch (_) {}
+  } catch (_) { }
 
   // Remove dock UI completely from DOM
   if (helperContainer) {
@@ -69,6 +69,8 @@ async function copyText(text: string): Promise<boolean> {
   } catch (err) {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
     document.body.appendChild(ta);
     ta.select();
     const ok = document.execCommand('copy');
@@ -93,7 +95,7 @@ async function copyRichText(plainText: string, htmlText: string): Promise<boolea
       ]);
       return true;
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // Fallback: document.execCommand('copy') with rich HTML DataTransfer
   try {
@@ -106,7 +108,7 @@ async function copyRichText(plainText: string, htmlText: string): Promise<boolea
     const ok = document.execCommand('copy');
     document.removeEventListener('copy', listener);
     if (ok) return true;
-  } catch (_) {}
+  } catch (_) { }
 
   return copyText(plainText);
 }
@@ -129,16 +131,17 @@ function showToast(message: string, isError = false) {
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      background: ${isError ? '#ef4444' : '#10b981'};
-      color: #ffffff;
+      background: ${isError ? '#e5484d' : '#19191b'};
+      color: #ededed;
+      border: 1px solid ${isError ? 'rgba(229, 72, 77, 0.4)' : 'rgba(237, 237, 237, 0.14)'};
       font-size: 12px;
-      font-weight: 600;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
       z-index: 1000;
       pointer-events: none;
-      animation: fadeInOut 2.2s ease forwards;
+      animation: fadeInOut 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     `;
     shadowRoot.appendChild(toast);
     setTimeout(() => toast.remove(), 2400);
@@ -157,18 +160,19 @@ function showToast(message: string, isError = false) {
       position: fixed;
       top: 20px;
       right: 20px;
-      background: ${isError ? '#ef4444' : '#10b981'};
-      color: #ffffff;
+      background: ${isError ? '#e5484d' : '#19191b'};
+      color: #ededed;
+      border: 1px solid ${isError ? 'rgba(229, 72, 77, 0.4)' : 'rgba(237, 237, 237, 0.14)'};
       font-size: 13px;
-      font-weight: 700;
-      padding: 10px 20px;
-      border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.5);
       z-index: 2147483647;
       pointer-events: none;
       opacity: 0;
-      transform: translateY(-10px);
-      transition: opacity 0.3s ease, transform 0.3s ease;
+      transform: translateY(-8px);
+      transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     `;
     document.body.appendChild(toast);
@@ -470,7 +474,7 @@ async function closePhotoViewerIfOpen(): Promise<boolean> {
       closeBtn.click();
       await sleep(350);
       return true;
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // 2. Dispatch Escape key to dismiss viewer
@@ -478,14 +482,14 @@ async function closePhotoViewerIfOpen(): Promise<boolean> {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true }));
     await sleep(300);
-  } catch (_) {}
+  } catch (_) { }
 
   // 3. If URL still has /photo, navigate back to group
   if (window.location.href.includes('/photo')) {
     try {
       window.history.back();
       await sleep(500);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   return true;
@@ -511,7 +515,7 @@ function trySwitchToDiscussionTab(): boolean {
         tab.click();
         console.log('[AGP:AutoPost] Clicked "Discussion" tab to reveal composer.');
         return true;
-      } catch (_) {}
+      } catch (_) { }
     }
   }
   return false;
@@ -618,7 +622,7 @@ function findComposerTrigger(): HTMLElement | null {
   // Layer 4: Mobile web / mbasic / m.facebook.com composer elements
   const mobileTriggers = Array.from(
     document.querySelectorAll<HTMLElement>(
-      'div[data-sigil*="m-composer"], div#MComposer, textarea[name="status"], button[value="Post"], div[role="button"][data-sigil*="touchable"]'
+      'div[data-sigil*="m-composer"], div#MComposer, a[href*="/composer/"], textarea[name="status"], textarea[name="xc_message"], button[value="Post"], div[role="button"][data-sigil*="touchable"]'
     )
   );
   for (const mt of mobileTriggers) {
@@ -694,9 +698,9 @@ function findOpenPostDialog(): HTMLElement | null {
       text.includes('কী বিক্রি করছেন') ||
       Boolean(d.querySelector('h2, [role="heading"]'));
 
-    // Check for Lexical editor inside modal
+    // Check for Lexical editor or mobile textarea inside modal
     const hasEditor = Boolean(
-      d.querySelector('div[role="textbox"][contenteditable="true"], div[contenteditable="true"]')
+      d.querySelector('div[role="textbox"][contenteditable="true"], div[contenteditable="true"], textarea[name="xc_message"], textarea[name="status"], textarea[placeholder*="Write something" i], textarea')
     );
 
     // Accept if hasEditor AND any composer indicator
@@ -710,16 +714,18 @@ function findOpenPostDialog(): HTMLElement | null {
     }
   }
 
-  // 2. Check for expanded in-place inline composer card
+  // 2. Check for expanded in-place inline composer card or mobile m.facebook.com composer container
   const inlineEditors = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[data-pagelet*="Composer"] div[role="textbox"][contenteditable="true"], [data-pagelet*="InlineComposer"] div[role="textbox"][contenteditable="true"]'
+      '[data-pagelet*="Composer"] div[role="textbox"][contenteditable="true"], [data-pagelet*="InlineComposer"] div[role="textbox"][contenteditable="true"], form[action*="/composer/"] textarea, div#MComposer textarea, div[data-sigil*="m-composer"] textarea, textarea[name="xc_message"], textarea[name="status"]'
     )
   );
   for (const ie of inlineEditors) {
     if (!isElementVisible(ie)) continue;
     if (ie.closest('[aria-label*="Comment" i], [data-pagelet*="Comment"]')) continue;
-    const parentContainer = ie.closest<HTMLElement>('[data-pagelet*="Composer"], [data-pagelet*="InlineComposer"]') || ie.parentElement;
+    const parentContainer =
+      ie.closest<HTMLElement>('[data-pagelet*="Composer"], [data-pagelet*="InlineComposer"], form, div#MComposer, div[data-sigil*="m-composer"], [data-mcomponent="MContainer"]') ||
+      ie.parentElement;
     if (parentContainer && isElementVisible(parentContainer)) {
       return parentContainer;
     }
@@ -730,25 +736,96 @@ function findOpenPostDialog(): HTMLElement | null {
 
 /**
  * Detects if Facebook is showing "This content isn't available right now" / Broken URL / Deleted group.
+ * Strictly prevents false positives while page is loading or when valid group elements are present.
  */
 function isFacebookPageUnavailable(): boolean {
+  // If group feed, header, composer, or m.facebook composer is already rendered, it's definitely NOT unavailable!
+  const hasGroupFeedOrHeader = Boolean(
+    document.querySelector(
+      '[data-pagelet="GroupFeed"], [data-pagelet="GroupHeader"], [data-pagelet="GroupComposer"], ' +
+      '[data-pagelet*="Composer"], [role="feed"], div#MComposer, form[action*="/composer/"]'
+    )
+  );
+  if (hasGroupFeedOrHeader) return false;
+
+  const currentUrl = window.location.href.toLowerCase();
+  if (currentUrl.includes('/groups/grp_')) return true;
+
   const bodyText = (document.body ? document.body.innerText : '').toLowerCase();
   const title = (document.title || '').toLowerCase();
-  const currentUrl = window.location.href.toLowerCase();
 
-  return (
-    currentUrl.includes('/groups/grp_') ||
-    bodyText.includes("this content isn't available right now") ||
-    bodyText.includes("this content isn't available") ||
-    bodyText.includes("content isn't available right now") ||
-    bodyText.includes("the link you followed may be broken") ||
-    bodyText.includes("page may have been removed") ||
-    bodyText.includes("এই কন্টেন্টটি এখন উপলব্ধ নয়") ||
-    bodyText.includes("এই লিঙ্কটি হয়তো ত্রুটিপূর্ণ") ||
-    title.includes("page not found") ||
-    title.includes("content not found") ||
-    Boolean(document.querySelector('[role="main"] [aria-label*="Go to Feed" i], [role="main"] a[href="/"][role="button"]'))
-  );
+  if (title.includes("page not found") || title.includes("content not found")) {
+    return true;
+  }
+
+  // Only check bodyText error phrases if body has actually received content
+  if (bodyText.length > 30) {
+    const errorPhrases = [
+      "this content isn't available right now",
+      "this content isn't available",
+      "content isn't available right now",
+      "the link you followed may be broken",
+      "page may have been removed",
+      "এই কন্টেন্টটি এখন উপলব্ধ নয়",
+      "এই লিঙ্কটি হয়তো ত্রুটিপূর্ণ",
+    ];
+    if (errorPhrases.some(p => bodyText.includes(p))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Adaptively waits for the Facebook group page to hydrate and settle its React DOM.
+ * Prevents premature skips when network connection is slow or mobile device is loading.
+ */
+async function waitForFacebookGroupSettled(maxTimeoutMs = 15000): Promise<boolean> {
+  const start = Date.now();
+  let attempts = 0;
+
+  while (Date.now() - start < maxTimeoutMs) {
+    attempts++;
+
+    // Fast-path: If composer trigger or open dialog is already present, proceed immediately!
+    if (findOpenPostDialog() || findComposerTrigger()) {
+      return true;
+    }
+
+    // Fast-path: If user is not a member (join button visible), proceed immediately to auto-join!
+    if (findJoinGroupButton() || isUserNotMemberOfGroup()) {
+      return true;
+    }
+
+    // Fast-path: If definite restriction notice is mounted, proceed!
+    const restriction = isPostingForbiddenOrRestricted();
+    if (restriction.forbidden) {
+      return true;
+    }
+
+    // If page is confirmed broken or deleted (only after body exists and settled)
+    if (document.body && (document.body.innerText || '').length > 50 && isFacebookPageUnavailable()) {
+      return false;
+    }
+
+    // Update status in helper panel so the user sees real-time progress instead of premature skipping
+    const elapsedSec = Math.round((Date.now() - start) / 1000);
+    autoPostStatus = `⚡ Waiting for group to load (${elapsedSec}s)...`;
+    renderHelperPanel();
+
+    // On mobile or slow rendering, give DOM a micro-nudge after 3s and 7s to stimulate virtualized rendering
+    if (attempts === 12 || attempts === 28) {
+      window.scrollBy({ top: 150, behavior: 'instant' });
+      await sleep(100);
+      window.scrollBy({ top: -150, behavior: 'instant' });
+    }
+
+    await sleep(250);
+  }
+
+  // Final check after timeout
+  return Boolean(findOpenPostDialog() || findComposerTrigger() || findJoinGroupButton() || isUserNotMemberOfGroup());
 }
 
 /**
@@ -769,6 +846,24 @@ async function openComposerModal(): Promise<HTMLElement | null> {
   let trigger = findComposerTrigger();
 
   if (!trigger) {
+    // If not found, switch to Discussion tab (crucial for Buy & Sell groups!)
+    trySwitchToDiscussionTab();
+    await sleep(250);
+    dialog = findOpenPostDialog();
+    if (dialog) return dialog;
+    trigger = findComposerTrigger();
+  }
+
+  if (!trigger) {
+    // Scroll down slightly (350px) past the cover photo to trigger lazy rendering of composer
+    window.scrollTo({ top: 350, behavior: 'instant' });
+    await sleep(250);
+    dialog = findOpenPostDialog();
+    if (dialog) return dialog;
+    trigger = findComposerTrigger();
+  }
+
+  if (!trigger) {
     // Scroll to the very top to ensure composer card is in view
     window.scrollTo({ top: 0, behavior: 'instant' });
     await sleep(200);
@@ -778,32 +873,24 @@ async function openComposerModal(): Promise<HTMLElement | null> {
   }
 
   if (!trigger) {
-    // If not found, switch to Discussion tab (crucial for Buy & Sell groups!)
-    trySwitchToDiscussionTab();
-    await sleep(350);
-    dialog = findOpenPostDialog();
-    if (dialog) return dialog;
-    trigger = findComposerTrigger();
-  }
-
-  if (!trigger) {
-    // Scroll down slightly (350px) past the cover photo to trigger lazy rendering of composer
-    window.scrollTo({ top: 350, behavior: 'instant' });
-    await sleep(200);
-    dialog = findOpenPostDialog();
-    if (dialog) return dialog;
-    trigger = findComposerTrigger();
-  }
-
-  if (!trigger) {
-    // Reactive polling (up to 5.5s)
+    // Adaptive polling (up to 12s on slow network / mobile devices)
     const triggerStart = Date.now();
-    while (Date.now() - triggerStart < 5500) {
+    let scrollNudge = 0;
+    while (Date.now() - triggerStart < 12000) {
       dialog = findOpenPostDialog();
       if (dialog) return dialog;
       trigger = findComposerTrigger();
       if (trigger) break;
-      await sleep(30);
+
+      scrollNudge++;
+      // Every 3 seconds, gentle scroll to trigger lazy virtualized feed rendering
+      if (scrollNudge % 12 === 0) {
+        window.scrollBy({ top: 200, behavior: 'instant' });
+        await sleep(100);
+        window.scrollBy({ top: -200, behavior: 'instant' });
+      }
+
+      await sleep(250);
     }
   }
 
@@ -817,18 +904,18 @@ async function openComposerModal(): Promise<HTMLElement | null> {
   if (dialog) return dialog;
 
   trigger.scrollIntoView({ behavior: 'instant', block: 'center' });
-  await sleep(40);
+  await sleep(60);
 
   // Focus trigger element
   try {
     trigger.focus();
-  } catch (_) {}
+  } catch (_) { }
 
   // Touch & Mouse dispatch with view: window and button: 0 for full React 18 compliance
   try {
     trigger.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }));
     trigger.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true }));
-  } catch (_) {}
+  } catch (_) { }
 
   const mouseOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, detail: 1 };
   const upOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 0, detail: 1 };
@@ -840,26 +927,26 @@ async function openComposerModal(): Promise<HTMLElement | null> {
   // Single, clean click - never fire duplicate innerTarget.click() which causes modal to open twice!
   trigger.click();
 
-  // Poll for dialog opening (up to 5s)
+  // Poll for dialog opening (up to 8s)
   const start = Date.now();
-  while (Date.now() - start < 5000) {
+  while (Date.now() - start < 8000) {
     dialog = findOpenPostDialog();
     if (dialog) return dialog; // Instantly return the moment it opens!
-    await sleep(25);
+    await sleep(50);
   }
 
-  // Only if after 5 seconds NO dialog opened at all, try single fallback on Photo button
+  // Only if after 8 seconds NO dialog opened at all, try single fallback on Photo button
   if (!dialog) {
-    const card = trigger.closest<HTMLElement>('[data-pagelet*="Composer"], div[role="feed"] > div');
+    const card = trigger.closest<HTMLElement>('[data-pagelet*="Composer"], div[role="feed"] > div, div#MComposer');
     if (card) {
-      const photoFallback = card.querySelector<HTMLElement>('[aria-label*="Photo/video" i], [aria-label*="ছবি/ভিডিও" i]');
+      const photoFallback = card.querySelector<HTMLElement>('[aria-label*="Photo/video" i], [aria-label*="ছবি/ভিডিও" i], [aria-label*="Photo" i]');
       if (photoFallback && isElementVisible(photoFallback) && !isComposerBlacklisted(photoFallback)) {
         try {
           photoFallback.click();
           await sleep(500);
           dialog = findOpenPostDialog();
           if (dialog) return dialog;
-        } catch (_) {}
+        } catch (_) { }
       }
     }
   }
@@ -892,7 +979,7 @@ async function injectCaptionIntoEditor(dialog: HTMLElement, rawCaptionText: stri
   const lines = captionText.split('\n');
 
   // Copy to system clipboard in parallel background (non-blocking for ultra-fast typing speed)
-  copyRichText(captionText.trim(), convertToRichHtml(captionText)).catch(() => {});
+  copyRichText(captionText.trim(), convertToRichHtml(captionText)).catch(() => { });
 
   let editor: HTMLElement | null = null;
   const start = Date.now();
@@ -908,6 +995,12 @@ async function injectCaptionIntoEditor(dialog: HTMLElement, rawCaptionText: stri
     'div[aria-label*="পাবলিক পোস্ট" i][contenteditable="true"]',
     'div[aria-placeholder*="Create a public post" i]',
     'div[aria-placeholder*="Write something" i]',
+    'textarea[name="xc_message"]',
+    'textarea[name="status"]',
+    'textarea[aria-label*="Write something" i]',
+    'textarea[placeholder*="Write something" i]',
+    'textarea[placeholder*="Create a public post" i]',
+    'textarea',
   ];
 
   while (Date.now() - start < 4000) {
@@ -925,6 +1018,22 @@ async function injectCaptionIntoEditor(dialog: HTMLElement, rawCaptionText: stri
   if (!editor) {
     console.warn('[AGP:AutoPost] Create post editor not found inside modal.');
     return false;
+  }
+
+  // Native <textarea> handling for m.facebook.com / mobile Kiwi layouts
+  if (editor instanceof HTMLTextAreaElement) {
+    editor.scrollIntoView({ behavior: 'instant', block: 'center' });
+    editor.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    if (setter) {
+      setter.call(editor, captionText);
+    } else {
+      editor.value = captionText;
+    }
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: captionText }));
+    editor.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(25);
+    return editor.value.trim().length > 0;
   }
 
   // Guard: If editor already has this caption (or >= 70% match), do NOT inject again!
@@ -1071,7 +1180,7 @@ async function injectCaptionIntoEditor(dialog: HTMLElement, rawCaptionText: stri
         document.execCommand('insertHTML', false, htmlParagraphs);
         await sleep(15);
         textNow = (editor.textContent || '').trim();
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const blockElements = editor.querySelectorAll('p, h1, h2, h3, ul, ol, li, blockquote');
@@ -1211,6 +1320,7 @@ function findFileInput(dialog: HTMLElement): HTMLInputElement | null {
     dialog.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]') ||
     dialog.querySelector<HTMLInputElement>('input[type="file"]') ||
     document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]') ||
+    document.querySelector<HTMLInputElement>('form[action*="/composer/"] input[type="file"], div#MComposer input[type="file"]') ||
     document.querySelector<HTMLInputElement>('input[type="file"]')
   );
 }
@@ -1480,7 +1590,7 @@ async function attemptAutoJoinGroup(): Promise<{ success: boolean; isInstantMemb
   // Check if Facebook displayed a rules confirmation or questions dialog
   if (dialog && isElementVisible(dialog)) {
     console.log('[AGP:AutoJoin] Rules agreement or membership question dialog detected. Handling...');
-    
+
     // Automatically check all rule agreement checkboxes (e.g. "I agree to group rules")
     const checkboxes = Array.from(dialog.querySelectorAll<HTMLElement>('input[type="checkbox"], div[role="checkbox"]'));
     for (const cb of checkboxes) {
@@ -1612,7 +1722,7 @@ function isPostingForbiddenOrRestricted(): { forbidden: boolean; reason: string 
 let isSkipping = false;
 
 // Safe helper for composer dialog cleanup (no-op to prevent aborting in-flight posts)
-function closePostDialogIfOpen() {}
+function closePostDialogIfOpen() { }
 
 /**
  * Resiliently auto-skips the current group and advances the queue automatically without stopping.
@@ -1627,7 +1737,7 @@ async function autoSkipCurrentGroup(reason: string) {
     autoPostTimer = null;
   }
 
-  try { window.onbeforeunload = null; } catch (_) {}
+  try { window.onbeforeunload = null; } catch (_) { }
 
   console.warn(`[AGP:AutoPost] Auto-skipping group: ${reason}`);
   autoPostStatus = `⚡ Auto-skipping: ${reason}...`;
@@ -1653,16 +1763,17 @@ async function findAndClickPostButton(dialog: HTMLElement, timeoutMs = 15000): P
   const start = Date.now();
   let lastStatusUpdate = 0;
   while (Date.now() - start < timeoutMs) {
-    const dialogs = [dialog, ...Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'))];
+    const dialogs = [dialog, ...Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], form[action*="/composer/"], div#MComposer'))];
     for (const d of dialogs) {
-      const buttons = Array.from(d.querySelectorAll<HTMLElement>('[role="button"], button'));
+      const buttons = Array.from(d.querySelectorAll<HTMLElement>('[role="button"], button, input[type="submit"]'));
       for (const btn of buttons) {
         const aria = (btn.getAttribute('aria-label') || '').toLowerCase().trim();
-        const txt = (btn.textContent || '').toLowerCase().trim();
+        const inputVal = btn instanceof HTMLInputElement ? (btn.value || '').toLowerCase().trim() : '';
+        const txt = (btn.textContent || inputVal || '').toLowerCase().trim();
         const disabledAttr = btn.getAttribute('aria-disabled') === 'true' ||
-                             (btn as HTMLButtonElement).disabled ||
-                             btn.classList.contains('aria-disabled') ||
-                             btn.classList.contains('disabled');
+          (btn as HTMLButtonElement).disabled ||
+          btn.classList.contains('aria-disabled') ||
+          btn.classList.contains('disabled');
 
         // If Facebook has a "Next" step before final "Post", click Next!
         if ((txt === 'next' || aria === 'next' || txt === 'পরবর্তী' || aria === 'পরবর্তী') && !disabledAttr) {
@@ -1700,7 +1811,11 @@ async function findAndClickPostButton(dialog: HTMLElement, timeoutMs = 15000): P
         if (isPostMatch && !disabledAttr) {
           btn.scrollIntoView({ behavior: 'instant', block: 'center' });
           btn.style.outline = '3px solid #10b981';
-          try { btn.focus(); } catch (_) {}
+          try { btn.focus(); } catch (_) { }
+          try {
+            btn.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }));
+            btn.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true }));
+          } catch (_) { }
           const mouseOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, detail: 1 };
           const upOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 0, detail: 1 };
           btn.dispatchEvent(new PointerEvent('pointerdown', mouseOpts));
@@ -1740,10 +1855,13 @@ async function runAutomatedPostingRoutine() {
     return;
   }
 
-  // Check if wrong group detected
+  // Check if wrong group detected (allow vanity URL redirects if still within /groups/)
   if (!activePayload.isGroupMatch) {
-    await autoSkipCurrentGroup('Wrong group URL detected');
-    return;
+    const isStillInGroups = window.location.href.toLowerCase().includes('/groups/');
+    if (!isStillInGroups) {
+      await autoSkipCurrentGroup('Wrong group URL detected');
+      return;
+    }
   }
 
   // 1. Check if user is not a member of the group: AUTO-JOIN!
@@ -1783,11 +1901,28 @@ async function runAutomatedPostingRoutine() {
   renderHelperPanel();
 
   try {
-    // 1. Open Facebook composer modal
-    const dialog = await openComposerModal();
+    // 1. Open Facebook composer modal with adaptive retry
+    let dialog = await openComposerModal();
+    if (!dialog) {
+      // Graceful settling retry for slower connections before declaring failure
+      await sleep(1200);
+      dialog = findOpenPostDialog();
+    }
+
     if (!dialog) {
       if (isFacebookPageUnavailable()) {
         await autoSkipCurrentGroup('Group unavailable on Facebook');
+        return;
+      }
+      const lateRestriction = isPostingForbiddenOrRestricted();
+      if (lateRestriction.forbidden) {
+        await autoSkipCurrentGroup(lateRestriction.reason);
+        return;
+      }
+      if (findJoinGroupButton() || isUserNotMemberOfGroup()) {
+        // Discovered join button: try auto-join
+        isAutoPosting = false;
+        await runAutomatedPostingRoutine();
         return;
       }
       await autoSkipCurrentGroup('Could not open Facebook post box');
@@ -1939,7 +2074,7 @@ async function runAutomatedPostingRoutine() {
       }
     }
 
-    try { window.onbeforeunload = null; } catch (_) {}
+    try { window.onbeforeunload = null; } catch (_) { }
 
     autoPostStatus = '⚡ Post submitted! Moving to next group...';
     renderHelperPanel();
@@ -1963,72 +2098,75 @@ async function runAutomatedPostingRoutine() {
 }
 
 /**
- * Initiates hands-free auto-posting instantly when tab opens.
- * Auto-skips any group where posting cannot be done.
+ * Initiates hands-free auto-posting adaptively when tab opens.
+ * Waits for Facebook hydration and auto-skips only after settling.
  */
-function startAutoPostingCountdown() {
+async function startAutoPostingCountdown() {
   if (autoPilotPaused || isAutoPosting || !activePayload?.queueItem) return;
 
+  // 1. Wait adaptively for page DOM hydration before making any skip decisions!
+  autoPostStatus = '⚡ Loading Facebook group (পেজ লোড হচ্ছে)...';
+  renderHelperPanel();
+
+  await waitForFacebookGroupSettled(15000);
+
+  // If user paused or another routine started while waiting for hydration, abort cleanly
+  if (autoPilotPaused || isAutoPosting) return;
+
+  // 2. Check if page is confirmed unavailable ONLY after settling
   if (isFacebookPageUnavailable()) {
-    autoPostStatus = '⚡ Group unavailable on Facebook. Auto-skipping...';
+    autoPostStatus = 'Group unavailable on Facebook. Auto-skipping...';
     renderHelperPanel();
-    setTimeout(() => {
-      autoSkipCurrentGroup('Group unavailable on Facebook');
-    }, 10);
+    await autoSkipCurrentGroup('Group unavailable on Facebook');
     return;
   }
 
+  // 3. Verify URL is in Facebook groups (allow vanity slug redirects)
   if (!activePayload.isGroupMatch) {
-    autoPostStatus = `⚡ Wrong group detected. Auto-skipping to next group...`;
-    renderHelperPanel();
-    showToast('⚠️ Wrong group detected. Auto-skipping...', true);
-    setTimeout(() => {
-      if (!autoPilotPaused) {
-        autoSkipCurrentGroup('Wrong group URL detected');
-      }
-    }, 20);
-    return;
+    const isStillInGroups = window.location.href.toLowerCase().includes('/groups/');
+    if (!isStillInGroups) {
+      autoPostStatus = `Wrong group detected. Auto-skipping to next group...`;
+      renderHelperPanel();
+      showToast('Wrong group detected; auto-skipping', true);
+      await autoSkipCurrentGroup('Wrong group URL detected');
+      return;
+    }
   }
 
-  // If user is not joined to the group, do NOT skip! Launch auto-join & post routine!
+  // 4. If user is not joined to the group, do NOT skip! Launch auto-join & post routine!
   if (isUserNotMemberOfGroup() || findJoinGroupButton()) {
-    autoPostStatus = '⚡ Not joined: Auto-joining group...';
+    autoPostStatus = 'Not joined yet; auto-joining group...';
     renderHelperPanel();
-    showToast('⚡ Auto-joining group...', true);
+    showToast('Auto-joining group', true);
 
     if (autoPostTimer) clearInterval(autoPostTimer);
     autoPostTimer = null;
 
-    setTimeout(() => {
-      if (!autoPilotPaused && !isAutoPosting) {
-        runAutomatedPostingRoutine();
-      }
-    }, 0);
+    if (!autoPilotPaused && !isAutoPosting) {
+      runAutomatedPostingRoutine();
+    }
     return;
   }
 
+  // 5. Check for posting restrictions (admin-only, banned, muted)
   const restriction = isPostingForbiddenOrRestricted();
   if (restriction.forbidden) {
-    autoPostStatus = `⚡ Cannot post: ${restriction.reason}. Auto-skipping...`;
+    autoPostStatus = `Cannot post: ${restriction.reason}. Auto-skipping...`;
     renderHelperPanel();
-    setTimeout(() => {
-      autoSkipCurrentGroup(restriction.reason);
-    }, 20);
+    await autoSkipCurrentGroup(restriction.reason);
     return;
   }
 
-  autoPostStatus = '⚡ Instant Auto-Posting in progress...';
+  // 6. Proceed to automated posting routine
+  autoPostStatus = 'Posting in progress...';
   renderHelperPanel();
 
   if (autoPostTimer) clearInterval(autoPostTimer);
   autoPostTimer = null;
 
-  // Immediately launch auto-posting without countdown waiting!
-  setTimeout(() => {
-    if (!autoPilotPaused && !isAutoPosting) {
-      runAutomatedPostingRoutine();
-    }
-  }, 0);
+  if (!autoPilotPaused && !isAutoPosting) {
+    runAutomatedPostingRoutine();
+  }
 }
 
 
@@ -2058,80 +2196,77 @@ function renderHelperPanel() {
           padding: 0;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        @keyframes pulseDot {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.3); opacity: 0.6; }
+        @keyframes statusFade {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.45; }
         }
         .launcher-pill {
           position: fixed;
           bottom: 24px;
           right: 24px;
-          background: #18191a;
-          color: #ffffff;
-          padding: 10px 16px;
+          background: #19191b;
+          color: #ededed;
+          padding: 8px 14px;
           border-radius: 9999px;
           display: flex;
           align-items: center;
-          gap: 10px;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.15);
+          gap: 9px;
+          border: 1px solid rgba(237, 237, 237, 0.14);
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
           cursor: pointer;
           z-index: 2147483647;
           user-select: none;
-          transition: all 0.2s ease;
+          font-variant-numeric: tabular-nums;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .launcher-pill:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 14px 36px rgba(0,0,0,0.7), 0 0 0 1px rgba(99,102,241,0.5);
-          background: #242526;
+          background: #232325;
+          border-color: rgba(237, 237, 237, 0.24);
         }
         .badge-logo {
           width: 24px;
           height: 24px;
-          background: linear-gradient(135deg, #6366f1, #4f46e5);
-          border-radius: 8px;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 11px;
-          font-weight: 900;
-          color: #ffffff;
-          box-shadow: 0 2px 8px rgba(99,102,241,0.4);
+          flex-shrink: 0;
         }
         .launcher-title {
-          font-size: 13px;
-          font-weight: 800;
-          letter-spacing: 0.2px;
+          font-size: 12.5px;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+          color: #ededed;
         }
         .status-pill {
           font-size: 11px;
-          font-weight: 700;
-          padding: 3px 8px;
-          border-radius: 9999px;
+          font-weight: 500;
+          padding: 2px 8px;
+          border-radius: 6px;
           display: flex;
           align-items: center;
           gap: 5px;
         }
         .status-pill.running {
-          background: rgba(16, 185, 129, 0.2);
-          color: #34d399;
-          border: 1px solid rgba(16, 185, 129, 0.4);
+          background: rgba(76, 195, 138, 0.12);
+          color: #4cc38a;
+          border: 1px solid rgba(76, 195, 138, 0.3);
         }
         .status-pill.ready {
-          background: rgba(99, 102, 241, 0.2);
-          color: #a5b4fc;
-          border: 1px solid rgba(99, 102, 241, 0.4);
+          background: #232325;
+          color: #a1a1a6;
+          border: 1px solid rgba(237, 237, 237, 0.08);
         }
         .status-pill.paused {
-          background: rgba(245, 158, 11, 0.2);
-          color: #fbbf24;
-          border: 1px solid rgba(245, 158, 11, 0.4);
+          background: rgba(229, 160, 68, 0.12);
+          color: #e5a044;
+          border: 1px solid rgba(229, 160, 68, 0.3);
         }
         .pulse-dot {
-          width: 7px;
-          height: 7px;
+          width: 6px;
+          height: 6px;
           border-radius: 50%;
-          background: #10b981;
-          animation: pulseDot 1.4s infinite;
+          background: #4cc38a;
+          animation: statusFade 1.8s ease-in-out infinite;
         }
         .panel-root {
           position: fixed;
@@ -2140,13 +2275,14 @@ function renderHelperPanel() {
           width: 360px;
           max-width: calc(100vw - 24px);
           max-height: calc(100vh - 32px);
-          background: #18191a;
-          color: #e4e6eb;
-          border-radius: 16px;
-          box-shadow: 0 16px 48px -4px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.12);
+          background: #141415;
+          color: #ededed;
+          border-radius: 14px;
+          border: 1px solid rgba(237, 237, 237, 0.14);
+          box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
           z-index: 2147483647;
           overflow-y: auto;
-          transition: transform 0.25s ease, opacity 0.2s ease;
+          font-variant-numeric: tabular-nums;
         }
         @media (max-width: 480px) {
           .panel-root {
@@ -2166,9 +2302,9 @@ function renderHelperPanel() {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 12px 16px;
-          background: #242526;
-          border-bottom: 1px solid #3a3b3c;
+          padding: 12px 14px;
+          background: #0f0f10;
+          border-bottom: 1px solid rgba(237, 237, 237, 0.08);
           user-select: none;
         }
         .header-title {
@@ -2176,69 +2312,74 @@ function renderHelperPanel() {
           align-items: center;
           gap: 8px;
           font-size: 13px;
-          font-weight: 800;
-          color: #ffffff;
+          font-weight: 600;
+          color: #ededed;
+          letter-spacing: -0.01em;
         }
         .header-actions {
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 4px;
         }
         .icon-btn {
           background: transparent;
           border: none;
-          color: #b0b3b8;
+          color: #85858b;
           cursor: pointer;
           padding: 4px 8px;
           border-radius: 6px;
-          font-size: 12px;
-          display: flex;
+          font-size: 11px;
+          font-weight: 500;
+          display: inline-flex;
           align-items: center;
           gap: 4px;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .icon-btn:hover {
-          background: #3a3b3c;
-          color: #ffffff;
+          background: #232325;
+          color: #ededed;
         }
         .close-btn {
           background: transparent;
           border: none;
-          color: #94a3b8;
+          color: #85858b;
           cursor: pointer;
-          padding: 4px 8px;
+          width: 24px;
+          height: 24px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           border-radius: 6px;
-          font-size: 14px;
-          font-weight: 700;
-          line-height: 1;
-          transition: all 0.15s ease;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .close-btn:hover {
-          background: rgba(239, 68, 68, 0.25) !important;
-          color: #ef4444 !important;
+          background: rgba(229, 72, 77, 0.14);
+          color: #e5484d;
         }
         .launcher-close-btn {
-          color: #94a3b8;
-          font-size: 12px;
-          font-weight: 700;
-          padding: 2px 7px;
+          color: #85858b;
+          width: 20px;
+          height: 20px;
           border-radius: 9999px;
           border: none;
-          background: rgba(255, 255, 255, 0.1);
+          background: #232325;
           cursor: pointer;
-          transition: all 0.15s ease;
-          margin-left: 6px;
-          line-height: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+          margin-left: 2px;
         }
         .launcher-close-btn:hover {
-          background: #ef4444 !important;
-          color: #ffffff !important;
+          background: #e5484d;
+          color: #ffffff;
         }
         .panel-body {
-          padding: 14px 16px;
+          padding: 14px;
         }
         .info-card {
-          background: #242526;
-          border: 1px solid #3a3b3c;
+          background: #19191b;
+          border: 1px solid rgba(237, 237, 237, 0.08);
           border-radius: 10px;
           padding: 10px 12px;
           margin-bottom: 12px;
@@ -2248,22 +2389,24 @@ function renderHelperPanel() {
           align-items: center;
           justify-content: space-between;
           font-size: 12px;
-          color: #cbd5e1;
+          color: #a1a1a6;
           margin-bottom: 6px;
         }
         .info-card-row:last-child {
           margin-bottom: 0;
         }
         .info-card strong {
-          color: #ffffff;
+          color: #ededed;
+          font-weight: 500;
         }
         .primary-btn {
-          background: linear-gradient(135deg, #6366f1, #4f46e5);
+          background: #2563eb;
           color: #ffffff;
           width: 100%;
-          font-size: 13px;
-          font-weight: 800;
-          padding: 10px;
+          height: 36px;
+          font-size: 12px;
+          font-weight: 600;
+          padding: 0 12px;
           border-radius: 8px;
           margin-bottom: 8px;
           border: none;
@@ -2272,40 +2415,42 @@ function renderHelperPanel() {
           align-items: center;
           justify-content: center;
           gap: 6px;
-          box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
-          transition: all 0.15s ease;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .primary-btn:hover {
-          background: linear-gradient(135deg, #4f46e5, #4338ca);
-          transform: translateY(-1px);
+          background: #1d4ed8;
         }
         .action-btn {
-          background: #3a3b3c;
-          color: #e4e6eb;
-          border: none;
-          padding: 8px 10px;
+          background: #232325;
+          color: #ededed;
+          border: 1px solid rgba(237, 237, 237, 0.08);
+          height: 32px;
+          padding: 0 10px;
           border-radius: 8px;
           font-size: 11px;
-          font-weight: 600;
+          font-weight: 500;
           cursor: pointer;
-          transition: all 0.15s ease;
-          text-align: center;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .action-btn:hover {
-          background: #4e4f50;
-          color: #ffffff;
+          background: #2c2c2f;
+          border-color: rgba(237, 237, 237, 0.16);
         }
         .button-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 6px;
+          gap: 8px;
           margin-bottom: 8px;
         }
         .progress-container {
-          background: #242526;
-          border: 1px solid #3a3b3c;
+          background: #19191b;
+          border: 1px solid rgba(237, 237, 237, 0.08);
           border-radius: 10px;
-          padding: 8px 12px;
+          padding: 10px 12px;
           margin-bottom: 10px;
         }
         .progress-label {
@@ -2313,53 +2458,69 @@ function renderHelperPanel() {
           justify-content: space-between;
           align-items: center;
           font-size: 11px;
-          font-weight: 700;
-          color: #ffffff;
+          font-weight: 500;
+          color: #ededed;
           margin-bottom: 6px;
         }
         .progress-bar-bg {
           width: 100%;
-          height: 6px;
-          background: #3a3b3c;
-          border-radius: 9999px;
+          height: 4px;
+          background: #232325;
+          border-radius: 2px;
           overflow: hidden;
         }
         .progress-bar-fill {
           height: 100%;
-          background: linear-gradient(90deg, #10b981, #06b6d4);
-          border-radius: 9999px;
-          transition: width 0.3s ease;
+          background: #4cc38a;
+          border-radius: 2px;
+          transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
         }
       </style>
 
       ${isCollapsed ? `
-        <div class="launcher-pill" id="agp-launcher-btn" title="Click to open AI Group Poster Assistant">
-          <div class="badge-logo">AI</div>
+        <div class="launcher-pill" id="agp-launcher-btn" title="Open AI Group Poster assistant">
+          <div class="badge-logo">
+            <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="6" fill="#2563EB"/>
+              <path d="M8.5 10.5H15.5V17.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+              <path d="M9.5 18.5L18.5 9.5M18.5 9.5H12.5M18.5 9.5V15.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <span class="launcher-title">AI Group Poster</span>
           ${isRunning ? `
             <span class="status-pill running">
               <span class="pulse-dot"></span>
-              Auto-Posting (${progressCount}/${totalCount})
+              Posting (${progressCount}/${totalCount})
             </span>
           ` : isPaused ? `
-            <span class="status-pill paused">⏸️ Paused</span>
+            <span class="status-pill paused">Paused</span>
           ` : `
-            <span class="status-pill ready">⚡ Turbo Ready</span>
+            <span class="status-pill ready">Ready</span>
           `}
-          <span style="font-size: 12px; color: #94a3b8;">▲</span>
-          <button class="launcher-close-btn" id="agp-launcher-close" title="Stop & Close (ডাইরেক্ট অফ)">✕</button>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#85858b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+          <button class="launcher-close-btn" id="agp-launcher-close" title="Close assistant">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </div>
       ` : `
         <div class="panel-root">
           <div class="panel-header">
             <div class="header-title">
-              <div class="badge-logo">AI</div>
-              <span>AI GROUP POSTER</span>
-              ${isRunning ? `<span class="status-pill running"><span class="pulse-dot"></span> Auto-Posting</span>` : isPaused ? `<span class="status-pill paused">⏸️ Paused</span>` : `<span class="status-pill ready">⚡ Ready</span>`}
+              <div class="badge-logo">
+                <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+                  <rect x="2" y="2" width="24" height="24" rx="6" fill="#2563EB"/>
+                  <path d="M8.5 10.5H15.5V17.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+                  <path d="M9.5 18.5L18.5 9.5M18.5 9.5H12.5M18.5 9.5V15.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <span>AI Group Poster</span>
+              ${isRunning ? `<span class="status-pill running"><span class="pulse-dot"></span> Posting</span>` : isPaused ? `<span class="status-pill paused">Paused</span>` : `<span class="status-pill ready">Ready</span>`}
             </div>
             <div class="header-actions">
-              <button class="icon-btn" id="agp-toggle-btn" title="Minimize">▼ Minimize</button>
-              <button class="close-btn" id="agp-close-btn" title="Stop & Close (ডাইরেক্ট অফ)">✕</button>
+              <button class="icon-btn" id="agp-toggle-btn" title="Minimize">Minimize</button>
+              <button class="close-btn" id="agp-close-btn" title="Close assistant">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
             </div>
           </div>
 
@@ -2367,7 +2528,7 @@ function renderHelperPanel() {
             ${isRunning ? `
               <div class="progress-container">
                 <div class="progress-label">
-                  <span>Posting: <strong>${progressCount} of ${totalCount}</strong> Groups</span>
+                  <span>Posting: <strong style="font-weight:600;">${progressCount} of ${totalCount}</strong> groups</span>
                   <span>${percent}%</span>
                 </div>
                 <div class="progress-bar-bg">
@@ -2377,59 +2538,59 @@ function renderHelperPanel() {
 
               <div class="info-card">
                 <div class="info-card-row">
-                  <span>Current Group:</span>
-                  <strong>${currentGroupName || 'Active Group'}</strong>
+                  <span>Current group</span>
+                  <strong>${currentGroupName || 'Active group'}</strong>
                 </div>
                 <div class="info-card-row">
-                  <span>Speed:</span>
-                  <span style="color: #34d399; font-weight: 700;">⚡ Instant (Turbo)</span>
+                  <span>Pacing</span>
+                  <span style="color: #4cc38a; font-weight: 500;">Immediate</span>
                 </div>
               </div>
 
               ${activeTabId ? `
                 <button class="primary-btn" id="btn-focus-tab">
-                  🚀 Focus Active Posting Tab
+                  Focus active posting tab
                 </button>
               ` : ''}
 
               <button class="action-btn" id="btn-pause-queue" style="width: 100%; margin-bottom: 8px;">
-                ⏸️ Pause Auto-Posting
+                Pause queue
               </button>
             ` : `
               <div class="info-card">
                 <div class="info-card-row">
-                  <span>Logged in as:</span>
-                  <strong>${userProfile.name || 'Facebook User'}</strong>
+                  <span>Signed in as</span>
+                  <strong>${userProfile.name || 'Facebook user'}</strong>
                 </div>
                 <div class="info-card-row">
-                  <span>Posting Speed:</span>
-                  <span style="color: #34d399; font-weight: 700;">⚡ Turbo (0s delay)</span>
+                  <span>Pacing</span>
+                  <span style="color: #ededed; font-weight: 500;">0s delay</span>
                 </div>
                 <div class="info-card-row">
-                  <span>System:</span>
-                  <span style="color: #60a5fa; font-weight: 600;">Active & Synced</span>
+                  <span>Status</span>
+                  <span style="color: #4cc38a; font-weight: 500;">Ready</span>
                 </div>
               </div>
 
               ${isPaused ? `
                 <button class="primary-btn" id="btn-resume-queue">
-                  ▶️ Resume Auto-Posting Queue
+                  Resume posting queue
                 </button>
               ` : `
                 <button class="primary-btn" id="btn-open-dashboard">
-                  📊 Open Full Dashboard
+                  Open dashboard
                 </button>
               `}
 
               <div class="button-grid">
-                <button class="action-btn" id="btn-sync-groups">🔄 Sync Groups</button>
-                <button class="action-btn" id="btn-start-queue">🤖 Start Queue</button>
+                <button class="action-btn" id="btn-sync-groups">Sync groups</button>
+                <button class="action-btn" id="btn-start-queue">Start queue</button>
               </div>
             `}
 
             ${isRunning ? `
               <button class="action-btn" id="btn-open-dashboard" style="width: 100%;">
-                Open Full Dashboard ↗
+                Open dashboard
               </button>
             ` : ''}
           </div>
@@ -2510,35 +2671,52 @@ function renderHelperPanel() {
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
       @keyframes fadeInOut {
-        0% { opacity: 0; transform: translate(-50%, -6px); }
+        0% { opacity: 0; transform: translate(-50%, -4px); }
         15% { opacity: 1; transform: translate(-50%, 0); }
         85% { opacity: 1; transform: translate(-50%, 0); }
-        100% { opacity: 0; transform: translate(-50%, -6px); }
+        100% { opacity: 0; transform: translate(-50%, -4px); }
       }
-      @keyframes pulseDot {
-        0%, 100% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(1.3); opacity: 0.6; }
+      @keyframes statusFade {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
       }
       .panel-root {
         position: fixed;
         bottom: 24px;
         right: 24px;
-        width: 380px;
-        background: #18191a;
-        color: #e4e6eb;
-        border-radius: 16px;
-        box-shadow: 0 16px 48px -4px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.12);
+        width: 376px;
+        max-width: calc(100vw - 24px);
+        max-height: calc(100vh - 32px);
+        background: #141415;
+        color: #ededed;
+        border-radius: 14px;
+        border: 1px solid rgba(237, 237, 237, 0.14);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
         z-index: 2147483647;
-        overflow: hidden;
-        transition: transform 0.25s ease, opacity 0.2s ease;
+        overflow-y: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      @media (max-width: 640px) {
+        .panel-root {
+          bottom: 8px !important;
+          left: 8px !important;
+          right: 8px !important;
+          width: auto !important;
+          max-width: calc(100vw - 16px) !important;
+          max-height: 70vh !important;
+          border-radius: 12px !important;
+        }
+        .panel-body {
+          padding: 12px !important;
+        }
       }
       .panel-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 12px 16px;
-        background: #242526;
-        border-bottom: 1px solid #3a3b3c;
+        padding: 12px 14px;
+        background: #0f0f10;
+        border-bottom: 1px solid rgba(237, 237, 237, 0.08);
         user-select: none;
       }
       .header-title {
@@ -2546,82 +2724,82 @@ function renderHelperPanel() {
         align-items: center;
         gap: 8px;
         font-size: 13px;
-        font-weight: 800;
-        color: #ffffff;
-        letter-spacing: 0.2px;
+        font-weight: 600;
+        color: #ededed;
+        letter-spacing: -0.01em;
       }
       .badge-logo {
         width: 22px;
         height: 22px;
-        background: #6366f1;
-        border-radius: 6px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 11px;
-        font-weight: 900;
-        color: #ffffff;
+        flex-shrink: 0;
       }
       .autopilot-pill {
         font-size: 10px;
-        font-weight: 700;
-        background: rgba(16, 185, 129, 0.2);
-        color: #34d399;
-        border: 1px solid rgba(16, 185, 129, 0.4);
+        font-weight: 500;
+        background: rgba(76, 195, 138, 0.12);
+        color: #4cc38a;
+        border: 1px solid rgba(76, 195, 138, 0.3);
         padding: 2px 7px;
-        border-radius: 9999px;
+        border-radius: 6px;
       }
       .header-actions {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
       }
       .icon-btn {
         background: transparent;
         border: none;
-        color: #b0b3b8;
+        color: #85858b;
         cursor: pointer;
         padding: 4px 8px;
         border-radius: 6px;
-        font-size: 12px;
+        font-size: 11px;
+        font-weight: 500;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .icon-btn:hover {
-        background: #3a3b3c;
-        color: #ffffff;
+        background: #232325;
+        color: #ededed;
       }
       .icon-btn.close-btn {
-        color: #f87171;
-        font-size: 14px;
-        font-weight: 700;
-        padding: 2px 7px;
-        margin-left: 4px;
-        border-radius: 6px;
+        color: #85858b;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 2px;
       }
       .icon-btn.close-btn:hover {
-        background: rgba(239, 68, 68, 0.25);
-        color: #ef4444;
+        background: rgba(229, 72, 77, 0.14);
+        color: #e5484d;
       }
       .panel-body {
-        padding: 14px 16px;
+        padding: 14px;
         display: ${isCollapsed ? 'none' : 'block'};
       }
       .warning-box {
-        background: rgba(239, 68, 68, 0.15);
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        color: #fca5a5;
+        background: rgba(229, 72, 77, 0.12);
+        border: 1px solid rgba(229, 72, 77, 0.32);
+        color: #f4a2a5;
         padding: 10px 12px;
         border-radius: 8px;
         margin-bottom: 12px;
         font-size: 11px;
-        line-height: 1.4;
+        line-height: 1.45;
       }
 
       /* Total Posted Progress Bar */
       .progress-container {
-        background: #242526;
-        border: 1px solid #3a3b3c;
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 10px;
-        padding: 8px 12px;
+        padding: 10px 12px;
         margin-bottom: 10px;
       }
       .progress-label {
@@ -2629,28 +2807,28 @@ function renderHelperPanel() {
         justify-content: space-between;
         align-items: center;
         font-size: 11px;
-        font-weight: 700;
-        color: #ffffff;
+        font-weight: 500;
+        color: #ededed;
         margin-bottom: 6px;
       }
       .progress-bar-bg {
         width: 100%;
-        height: 6px;
-        background: #3a3b3c;
-        border-radius: 9999px;
+        height: 4px;
+        background: #232325;
+        border-radius: 2px;
         overflow: hidden;
       }
       .progress-bar-fill {
         height: 100%;
-        background: linear-gradient(90deg, #10b981, #06b6d4);
-        border-radius: 9999px;
-        transition: width 0.3s ease;
+        background: #4cc38a;
+        border-radius: 2px;
+        transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       /* Live Auto-Post Status Box */
       .autopost-box {
-        background: rgba(99, 102, 241, 0.12);
-        border: 1px solid rgba(99, 102, 241, 0.35);
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 10px;
         padding: 10px 12px;
         margin-bottom: 10px;
@@ -2660,23 +2838,22 @@ function renderHelperPanel() {
         align-items: center;
         gap: 6px;
         font-size: 11px;
-        font-weight: 800;
-        color: #a5b4fc;
-        text-transform: uppercase;
+        font-weight: 500;
+        color: #a1a1a6;
         margin-bottom: 3px;
       }
       .pulse-dot {
-        width: 7px;
-        height: 7px;
-        background: #10b981;
+        width: 6px;
+        height: 6px;
+        background: #4cc38a;
         border-radius: 50%;
-        animation: pulseDot 1.4s infinite;
+        animation: statusFade 1.8s ease-in-out infinite;
       }
       .autopost-status-text {
         font-size: 12px;
-        font-weight: 600;
-        color: #ffffff;
-        line-height: 1.35;
+        font-weight: 500;
+        color: #ededed;
+        line-height: 1.4;
       }
 
       .meta-row {
@@ -2687,8 +2864,8 @@ function renderHelperPanel() {
       }
       .group-name {
         font-size: 12px;
-        font-weight: 700;
-        color: #e2e8f0;
+        font-weight: 600;
+        color: #ededed;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2696,46 +2873,48 @@ function renderHelperPanel() {
       }
       .queue-badge {
         font-size: 11px;
-        font-weight: 700;
-        background: rgba(99, 102, 241, 0.2);
-        color: #a5b4fc;
+        font-weight: 500;
+        background: #232325;
+        color: #a1a1a6;
         padding: 2px 8px;
-        border-radius: 12px;
-        border: 1px solid rgba(99, 102, 241, 0.4);
+        border-radius: 6px;
+        border: 1px solid rgba(237, 237, 237, 0.08);
+        font-variant-numeric: tabular-nums;
       }
       .post-card {
-        background: #242526;
-        border: 1px solid #3a3b3c;
+        background: #19191b;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         border-radius: 10px;
-        padding: 8px 12px;
+        padding: 10px 12px;
         margin-bottom: 10px;
       }
       .post-title {
-        font-size: 11px;
-        font-weight: 700;
-        color: #ffffff;
-        margin-bottom: 3px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #ededed;
+        margin-bottom: 4px;
       }
       .media-badge {
         display: inline-flex;
         align-items: center;
         gap: 4px;
         font-size: 10px;
-        font-weight: 600;
-        background: #3a3b3c;
-        color: #93c5fd;
+        font-weight: 500;
+        background: #232325;
+        color: #60a5fa;
+        border: 1px solid rgba(237, 237, 237, 0.08);
         padding: 2px 7px;
         border-radius: 6px;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
       }
       .post-preview {
         font-size: 11px;
-        color: #cbd5e1;
+        color: #a1a1a6;
         max-height: ${isCaptionExpanded ? '160px' : '55px'};
         overflow-y: auto;
         white-space: pre-wrap;
-        line-height: 1.4;
-        border-left: 2px solid #6366f1;
+        line-height: 1.45;
+        border-left: 2px solid #3b82f6;
         padding-left: 8px;
       }
       .button-grid {
@@ -2745,28 +2924,33 @@ function renderHelperPanel() {
         margin-bottom: 8px;
       }
       .action-btn {
-        background: #3a3b3c;
-        color: #e4e6eb;
-        border: none;
-        padding: 8px 10px;
+        background: #232325;
+        color: #ededed;
+        border: 1px solid rgba(237, 237, 237, 0.08);
+        height: 32px;
+        padding: 0 10px;
         border-radius: 8px;
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.15s ease;
-        text-align: center;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .action-btn:hover {
-        background: #4e4f50;
-        color: #ffffff;
+        background: #2c2c2f;
+        border-color: rgba(237, 237, 237, 0.16);
       }
       .auto-btn {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: #2563eb;
         color: #ffffff;
         width: 100%;
-        font-size: 13px;
-        font-weight: 800;
-        padding: 10px;
+        height: 36px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 0 12px;
         border-radius: 8px;
         margin-bottom: 6px;
         border: none;
@@ -2775,26 +2959,32 @@ function renderHelperPanel() {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .auto-btn:hover {
-        background: linear-gradient(135deg, #4f46e5, #4338ca);
+        background: #1d4ed8;
       }
       .auto-btn.running {
-        background: linear-gradient(135deg, #d97706, #b45309);
+        background: #e5a044;
+        color: #141415;
+      }
+      .auto-btn.running:hover {
+        background: #d4923a;
       }
       .primary-btn {
-        background: #10b981;
-        color: #ffffff;
+        background: #ededed;
+        color: #141415;
+        border: none;
         width: 100%;
+        height: 34px;
         font-size: 12px;
-        font-weight: 700;
-        padding: 8px;
+        font-weight: 600;
+        padding: 0 12px;
         border-radius: 8px;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
       }
       .primary-btn:hover {
-        background: #059669;
+        background: #d8d8dc;
       }
       .workflow-row {
         display: flex;
@@ -2802,29 +2992,35 @@ function renderHelperPanel() {
       }
       .secondary-btn {
         flex: 1;
-        background: #3a3b3c;
-        color: #e4e6eb;
-        border: none;
-        padding: 7px;
+        height: 30px;
+        background: #19191b;
+        color: #a1a1a6;
+        border: 1px solid rgba(237, 237, 237, 0.08);
+        padding: 0 8px;
         border-radius: 8px;
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .secondary-btn:hover {
-        background: #4e4f50;
-        color: #ffffff;
+        background: #232325;
+        color: #ededed;
       }
       .link-btn {
         background: transparent;
-        color: #818cf8;
+        color: #60a5fa;
         border: none;
-        font-size: 10px;
+        font-size: 11px;
+        font-weight: 500;
         cursor: pointer;
-        padding: 2px;
+        padding: 4px;
         margin-top: 6px;
         width: 100%;
         text-align: center;
+      }
+      .link-btn:hover {
+        color: #93c5fd;
         text-decoration: underline;
       }
     </style>
@@ -2832,35 +3028,42 @@ function renderHelperPanel() {
     <div class="panel-root">
       <div class="panel-header">
         <div class="header-title">
-          <div class="badge-logo">AI</div>
-          <span>AI GROUP POSTER</span>
-          <span class="autopilot-pill">● Auto-Pilot ON</span>
+          <div class="badge-logo">
+            <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="6" fill="#2563EB"/>
+              <path d="M8.5 10.5H15.5V17.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+              <path d="M9.5 18.5L18.5 9.5M18.5 9.5H12.5M18.5 9.5V15.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span>AI Group Poster</span>
+          <span class="autopilot-pill">Active</span>
         </div>
         <div class="header-actions">
           <button class="icon-btn" id="agp-toggle-btn">
-            ${isCollapsed ? '▲ Expand' : '▼ Minimize'}
+            ${isCollapsed ? 'Expand' : 'Minimize'}
           </button>
-          <button class="icon-btn close-btn" id="agp-close-btn" title="Stop & Close (ডাইরেক্ট অফ)">✕</button>
+          <button class="icon-btn close-btn" id="agp-close-btn" title="Close assistant">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </div>
       </div>
 
       <div class="panel-body">
-        ${
-          !isMatch
-            ? `
+        ${!isMatch
+      ? `
           <div class="warning-box">
-            <strong>⚠️ Wrong Group Detected!</strong><br/>
+            <strong style="font-weight: 600;">Wrong group detected</strong><br/>
             Expected: <strong>${expectedGroupName}</strong><br/>
             Current page: <em>${currentGroupName}</em><br/>
-            <span style="font-size: 11px; color: #fca5a5;">Auto-skipping to next group...</span>
+            <span style="font-size: 11px; color: #f4a2a5;">Skipping to next group...</span>
           </div>
         `
-            : ''
-        }
+      : ''
+    }
 
         <div class="progress-container">
           <div class="progress-label">
-            <span>Posted: <strong>${postedTotal} of ${totalItems}</strong> Groups</span>
+            <span>Posted: <strong style="font-weight: 600;">${postedTotal} of ${totalItems}</strong> groups</span>
             <span>${progressPercent}%</span>
           </div>
           <div class="progress-bar-bg">
@@ -2871,59 +3074,57 @@ function renderHelperPanel() {
         <div class="autopost-box">
           <div class="autopost-header">
             <span class="pulse-dot"></span>
-            <span>${isAutoPosting ? 'Auto-Posting in Progress' : (autoPilotPaused ? 'Auto-Pilot Paused' : 'Auto-Pilot Running')}</span>
+            <span>${isAutoPosting ? 'Posting in progress' : (autoPilotPaused ? 'Queue paused' : 'Queue active')}</span>
           </div>
           <div class="autopost-status-text">${autoPostStatus}</div>
         </div>
 
         <div class="meta-row">
           <span class="group-name" title="${expectedGroupName}">${expectedGroupName}</span>
-          <span class="queue-badge">Queue ${queueIndex} / ${totalItems}</span>
+          <span class="queue-badge">${queueIndex} / ${totalItems}</span>
         </div>
 
         <div class="post-card">
-          <div class="post-title">${post?.productName || post?.title || 'Prepared Listing'}</div>
-          ${
-            mediaCount > 0
-              ? (post?.images || activePayload?.media || []).some(m => m.includes('video') || m.includes('data:video') || m.endsWith('.mp4') || m.endsWith('.webm') || m.endsWith('.mov'))
-                ? `<div class="media-badge" style="background:#065f46;color:#6ee7b7;border:1px solid #059669;">🎬 Video Attached (${mediaCount})</div>`
-                : `<div class="media-badge">📷 ${mediaCount} Photos attached</div>`
-              : ''
-          }
+          <div class="post-title">${post?.productName || post?.title || 'Prepared listing'}</div>
+          ${mediaCount > 0
+      ? (post?.images || activePayload?.media || []).some(m => m.includes('video') || m.includes('data:video') || m.endsWith('.mp4') || m.endsWith('.webm') || m.endsWith('.mov'))
+        ? `<div class="media-badge" style="color:#4cc38a;border-color:rgba(76,195,138,0.3);">Video attached (${mediaCount})</div>`
+        : `<div class="media-badge">${mediaCount} photos attached</div>`
+      : ''
+    }
           <div class="post-preview">${rawCaption || formattedPost || 'No prepared caption.'}</div>
         </div>
 
         <button class="auto-btn ${isAutoPosting ? 'running' : ''}" id="btn-auto-post">
-          ${isAutoPosting ? '⏸️ Pause Auto-Posting' : '🤖 Auto-Post Now'}
+          ${isAutoPosting ? 'Pause auto-posting' : 'Auto-post now'}
         </button>
 
-        ${
-          isUserNotMemberOfGroup() || findJoinGroupButton()
-            ? `<button class="action-btn" id="btn-auto-join" style="background:#2563eb;color:#ffffff;font-weight:700;margin-top:6px;width:100%;justify-content:center;box-shadow:0 2px 4px rgba(37,99,235,0.3);">
-                ➕ Auto-Join Group (গ্রুপে যোগ দিন)
+        ${isUserNotMemberOfGroup() || findJoinGroupButton()
+      ? `<button class="action-btn" id="btn-auto-join" style="background:#232325;color:#60a5fa;border-color:rgba(59,130,246,0.35);font-weight:600;margin-bottom:6px;width:100%;">
+                Join group automatically
               </button>`
-            : ''
-        }
+      : ''
+    }
 
         <button class="action-btn primary-btn" id="btn-mark-posted">
-          ✅ Mark Posted & Next Group
+          Mark posted and open next
         </button>
 
         <div class="button-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
           <button class="action-btn" id="btn-toggle-caption">
-            ${isCaptionExpanded ? 'Collapse' : '👁️ View'}
+            ${isCaptionExpanded ? 'Collapse' : 'View'}
           </button>
-          <button class="action-btn" id="btn-copy-caption">📋 Copy</button>
-          <button class="action-btn" id="btn-paste-caption" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; font-weight: bold;" title="ক্যাপশন সরাসরি পোস্টে পেস্ট করুন">✨ Paste to FB</button>
+          <button class="action-btn" id="btn-copy-caption">Copy</button>
+          <button class="action-btn" id="btn-paste-caption" style="color: #60a5fa; border-color: rgba(59, 130, 246, 0.35);" title="Paste caption into composer">Paste</button>
         </div>
 
         <div class="workflow-row">
-          <button class="secondary-btn" id="btn-skip">⏭️ Skip Group</button>
-          <button class="secondary-btn" id="btn-pause">⏸️ Pause Session</button>
+          <button class="secondary-btn" id="btn-skip">Skip group</button>
+          <button class="secondary-btn" id="btn-pause">Pause session</button>
         </div>
 
         <button class="link-btn" id="btn-open-dashboard">
-          Open Extension Dashboard ↗
+          Open extension dashboard
         </button>
       </div>
     </div>
@@ -2991,7 +3192,7 @@ function renderHelperPanel() {
 
   shadowRoot.getElementById('btn-mark-posted')?.addEventListener('click', () => {
     if (autoPostTimer) clearInterval(autoPostTimer);
-    try { window.onbeforeunload = null; } catch (_) {}
+    try { window.onbeforeunload = null; } catch (_) { }
     chrome.runtime.sendMessage({
       type: 'MARK_AS_POSTED',
       payload: { itemId: activePayload?.queueItem?.id },
@@ -3002,7 +3203,7 @@ function renderHelperPanel() {
 
   shadowRoot.getElementById('btn-skip')?.addEventListener('click', () => {
     if (autoPostTimer) clearInterval(autoPostTimer);
-    try { window.onbeforeunload = null; } catch (_) {}
+    try { window.onbeforeunload = null; } catch (_) { }
     chrome.runtime.sendMessage({
       type: 'SKIP_CURRENT_ITEM',
       payload: { itemId: activePayload?.queueItem?.id, reason: 'Skipped by user' },
@@ -3068,24 +3269,35 @@ function inspectPageAndConnect() {
       },
     });
 
-    // Query background for prepared post for this tab
-    chrome.runtime.sendMessage(
-      { type: 'GET_ACTIVE_POST_FOR_TAB', payload: { url: pageInfo.canonicalUrl } },
-      (response) => {
-        if (chrome.runtime.lastError) return;
-        // Strict tab isolation: if this is user's regular personal browsing tab, leave it completely alone!
-        if (response?.isUserTab) {
-          return;
-        }
-        if (response && response.payload) {
-          activePayload = response.payload;
-          initHelperDock();
-          if (activePayload && activePayload.queueItem) {
-            startAutoPostingCountdown();
+    // Query background for prepared post for this tab (with brief retry for mobile Kiwi / cold SW wakeups)
+    const requestActivePost = (attempt = 0) => {
+      chrome.runtime.sendMessage(
+        { type: 'GET_ACTIVE_POST_FOR_TAB', payload: { url: pageInfo.canonicalUrl } },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            if (attempt < 2) {
+              setTimeout(() => requestActivePost(attempt + 1), 450 * (attempt + 1));
+            }
+            return;
+          }
+          // Strict tab isolation: retry briefly once in case tabId registration raced on mobile tab creation
+          if (response?.isUserTab) {
+            if (attempt < 1) {
+              setTimeout(() => requestActivePost(attempt + 1), 450);
+            }
+            return;
+          }
+          if (response && response.payload) {
+            activePayload = response.payload;
+            initHelperDock();
+            if (activePayload && activePayload.queueItem) {
+              startAutoPostingCountdown();
+            }
           }
         }
-      }
-    );
+      );
+    };
+    requestActivePost(0);
   } else if (isFacebookSearchPage()) {
     // Facebook Group Search page: Inject Auto-Joiner HUD and check if auto-join was requested
     console.log('[AGP:Content] Facebook Group Search Page detected.');
@@ -3141,27 +3353,27 @@ function showSyncOverlayBanner(initialCount: number = 0, targetTotal?: number | 
   overlay.innerHTML = `
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
       <div style="display: flex; align-items: center; gap: 8px;">
-        <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981;"></span>
-        <span style="font-weight: 800; font-size: 14px; color: #ffffff; letter-spacing: -0.2px;">
-          Syncing Facebook Groups
+        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4cc38a;"></span>
+        <span style="font-weight: 600; font-size: 13.5px; color: #ededed; letter-spacing: -0.01em;">
+          Syncing Facebook groups
         </span>
       </div>
-      <div id="agp-sync-counter-badge" style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 9999px;">
-        ${initialCount} Found
+      <div id="agp-sync-counter-badge" style="background: #232325; border: 1px solid rgba(237, 237, 237, 0.1); color: #4cc38a; font-weight: 500; font-size: 11px; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums;">
+        ${initialCount} found
       </div>
     </div>
-    <div id="agp-sync-status-text" style="font-size: 12px; color: #cbd5e1; margin-bottom: 3px; font-weight: 500;">
-      Scrolling automatically to find all joined groups...
+    <div id="agp-sync-status-text" style="font-size: 12px; color: #ededed; margin-bottom: 4px; font-weight: 500;">
+      Scrolling automatically to scan joined groups...
     </div>
-    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 12px;">
-      Bangla & English groups are detected. Keep this tab visible.
+    <div style="font-size: 11px; color: #85858b; margin-bottom: 12px;">
+      Keep this tab active while scanning completes.
     </div>
     <div style="display: flex; gap: 8px;">
-      <button id="agp-sync-finish-btn" type="button" style="flex: 1; background: #10b981; color: #ffffff; font-weight: 700; font-size: 12px; padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(16,185,129,0.35);">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        Save & Finish Now (<span id="agp-sync-btn-count">${initialCount}</span>)
+      <button id="agp-sync-finish-btn" type="button" style="flex: 1; height: 34px; background: #2563eb; color: #ffffff; font-weight: 600; font-size: 12px; padding: 0 12px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        Save and finish (<span id="agp-sync-btn-count">${initialCount}</span>)
       </button>
-      <button id="agp-sync-cancel-btn" type="button" style="background: rgba(255,255,255,0.08); color: #cbd5e1; font-weight: 600; font-size: 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); cursor: pointer;">
+      <button id="agp-sync-cancel-btn" type="button" style="height: 34px; background: #232325; color: #a1a1a6; font-weight: 500; font-size: 12px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(237, 237, 237, 0.1); cursor: pointer;">
         Cancel
       </button>
     </div>
@@ -3173,19 +3385,17 @@ function showSyncOverlayBanner(initialCount: number = 0, targetTotal?: number | 
     transform: translateX(-50%);
     width: 380px;
     max-width: 90vw;
-    background: rgba(15, 23, 42, 0.95);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    color: #ffffff;
-    padding: 14px 18px;
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(99, 102, 241, 0.2);
+    background: #141415;
+    color: #ededed;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(237, 237, 237, 0.14);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
     z-index: 2147483647;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     pointer-events: auto;
     text-align: left;
-    line-height: 1.4;
+    line-height: 1.45;
   `;
   document.body.appendChild(overlay);
 
@@ -3284,7 +3494,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
                   debugMetrics: metrics,
                 },
               });
-            } catch {}
+            } catch { }
 
             try {
               await mergeDiscoveredGroups(allItems as any, { syncMode: 'merge', accountContext });
@@ -3307,7 +3517,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
                   debugMetrics: metrics,
                 },
               });
-            } catch {}
+            } catch { }
           },
         });
 
@@ -3316,7 +3526,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         if (intercepted.length > 0) {
           try {
             await mergeDiscoveredGroups(intercepted as any, { syncMode: 'merge', accountContext });
-          } catch {}
+          } catch { }
         }
 
         // Combine DOM-scanned groups with intercepted groups
@@ -3472,9 +3682,9 @@ function installGraphQLInterceptor() {
           if (text.includes('Group') && (text.includes('/groups/') || text.includes('__typename":"Group"'))) {
             extractGroupsFromGraphQLResponse(text);
           }
-        }).catch(() => {});
+        }).catch(() => { });
       }
-    } catch {}
+    } catch { }
 
     return response;
   };
@@ -3508,7 +3718,7 @@ function extractGroupsFromGraphQLResponse(text: string) {
     if (interceptedGroups.size > 0) {
       console.log(`[AGP:Content] GraphQL interceptor: total ${interceptedGroups.size} groups captured`);
     }
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -3573,7 +3783,7 @@ async function triggerAutoScanIfJoinsPage() {
               type: 'GROUP_DISCOVERY_PROGRESS',
               payload: { foundCount: totalCount, status, targetCount: targetTotal },
             });
-          } catch {}
+          } catch { }
         },
       });
 
@@ -3583,7 +3793,7 @@ async function triggerAutoScanIfJoinsPage() {
         try {
           await mergeDiscoveredGroups(intercepted as any, { syncMode: 'merge' });
           console.log(`[AGP:Content] Final merge: added ${intercepted.length} intercepted groups`);
-        } catch {}
+        } catch { }
       }
 
       const totalGroups = Math.max(result.totalFound, interceptedGroups.size);
@@ -3637,53 +3847,51 @@ function handleUrlTransition() {
 }
 
 /**
- * Detects if the mobile user is on m.facebook.com and offers 1-click switch to Desktop site
+ * Displays a compact, dismissable mobile tip on m.facebook.com without redirect loops.
  */
 function checkMobileFacebookEnvironment() {
   const host = window.location.hostname.toLowerCase();
   if (host.startsWith('m.') || host.includes('mbasic.')) {
+    try {
+      if (sessionStorage.getItem('agp_mobile_banner_dismissed') === '1') return;
+    } catch (_) { }
     if (document.getElementById('agp-mobile-banner')) return;
     const banner = document.createElement('div');
     banner.id = 'agp-mobile-banner';
     banner.style.cssText = `
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 2147483647;
-      background: linear-gradient(135deg, #1e1b4b, #312e81);
-      border-bottom: 2px solid #6366f1;
-      padding: 10px 14px;
-      color: #fff;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 2147483646;
+      background: #19191b;
+      border: 1px solid rgba(237, 237, 237, 0.14);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #ededed;
       font-family: -apple-system, Roboto, sans-serif;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     `;
     banner.innerHTML = `
-      <div style="font-size: 11.5px; line-height: 1.4;">
-        <strong>📱 AI Group Poster:</strong> মোবাইলে অটোমেশনের জন্য Kiwi Browser-এর ৩টি ডট (⋮) থেকে <strong>"Desktop site"</strong> অন করুন অথবা এখানে ট্যাপ করুন।
+      <div style="font-size: 11px; line-height: 1.4; color: #a1a1a6;">
+        <strong style="font-weight: 600; color: #ededed;">AI Group Poster:</strong> Mobile web active. For full desktop composer tools in Kiwi Browser, open menu (<strong style="color:#ededed;">⋮</strong>) and enable <strong style="color:#ededed;">Desktop site</strong>.
       </div>
-      <div style="display: flex; align-items: center; gap: 6px;">
-        <button id="agp-switch-desktop-btn" style="background: #3b82f6; border: none; border-radius: 6px; color: #fff; padding: 6px 10px; font-weight: bold; font-size: 11px; white-space: nowrap; cursor: pointer;">
-          🖥️ Desktop Mode
-        </button>
-        <button id="agp-close-banner-btn" style="background: transparent; border: none; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 2px 6px;">✕</button>
-      </div>
+      <button id="agp-close-banner-btn" type="button" aria-label="Dismiss tip" style="background: #232325; border: 1px solid rgba(237,237,237,0.1); border-radius: 6px; color: #ededed; font-size: 12px; cursor: pointer; width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
     `;
     document.body.appendChild(banner);
 
-    const switchBtn = document.getElementById('agp-switch-desktop-btn');
-    if (switchBtn) {
-      switchBtn.onclick = () => {
-        window.location.href = window.location.href.replace('://m.', '://www.').replace('://mbasic.', '://www.');
-      };
-    }
     const closeBtn = document.getElementById('agp-close-banner-btn');
     if (closeBtn) {
-      closeBtn.onclick = () => banner.remove();
+      closeBtn.onclick = () => {
+        try { sessionStorage.setItem('agp_mobile_banner_dismissed', '1'); } catch (_) { }
+        banner.remove();
+      };
     }
   }
 }
@@ -3697,9 +3905,9 @@ setInterval(() => {
   if (isAutoPosting || (activePayload && activePayload.queueItem)) {
     try {
       chrome.runtime.sendMessage({ type: 'KEEPALIVE_PING' }, () => {
-        if (chrome.runtime.lastError) {} // Suppress transient errors
+        if (chrome.runtime.lastError) { } // Suppress transient errors
       });
-    } catch (_) {}
+    } catch (_) { }
   }
 }, 10000);
 

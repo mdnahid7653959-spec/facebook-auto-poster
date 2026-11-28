@@ -70,7 +70,7 @@ export function isFacebookSearchPage(): boolean {
   );
 }
 
-interface ScannedCardResult {
+export interface ScannedCardResult {
   cardElement: HTMLElement;
   item: AutoJoinGroupItem;
   joinButton: HTMLElement | null;
@@ -464,7 +464,7 @@ export function scanPageForGroupCards(): ScannedCardResult[] {
   // Strategy 3: Direct Feed Container Item Scan
   // =========================================================================
   const feedItems = Array.from(document.querySelectorAll<HTMLElement>(
-    'div[role="feed"] > div, div[role="main"] div[role="article"], div[data-pagelet*="GroupSearchResult"]'
+    'div[role="feed"] > div, div[role="main"] div[role="article"], div[data-pagelet*="GroupSearchResult"], div[data-sigil*="result"], div[data-mcomponent="MContainer"]'
   ));
 
   for (const item of feedItems) {
@@ -528,6 +528,10 @@ function triggerClick(element: HTMLElement) {
   clickable.focus();
 
   const opts = { bubbles: true, cancelable: true, view: window };
+  try {
+    clickable.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }));
+    clickable.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true }));
+  } catch (_) {}
   clickable.dispatchEvent(new PointerEvent('pointerdown', opts));
   clickable.dispatchEvent(new MouseEvent('mousedown', opts));
   clickable.dispatchEvent(new PointerEvent('pointerup', opts));
@@ -591,7 +595,7 @@ async function handleMembershipQuestionsModal(defaultAnswer: string): Promise<bo
   }
 
   // 4. Click Submit / Next / Confirm
-  const buttons = Array.from(dialog.querySelectorAll<HTMLElement>('button, div[role="button"]'));
+  const buttons = Array.from(dialog.querySelectorAll<HTMLElement>('button, div[role="button"], input[type="submit"]'));
   for (const btn of buttons) {
     const t = (btn.innerText || btn.textContent || btn.getAttribute('aria-label') || '').trim().toLowerCase();
     if (

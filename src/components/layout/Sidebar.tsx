@@ -10,8 +10,8 @@ import {
   FileCode2,
   Settings,
   ShieldCheck,
-  ChevronRight,
 } from 'lucide-react';
+import { BrandMark } from '../common/BrandMark';
 
 export type TabType =
   | 'dashboard'
@@ -28,85 +28,144 @@ interface SidebarProps {
   currentTab: TabType;
   onSelectTab: (tab: TabType) => void;
   queueCount: number;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+interface NavItem {
+  id: TabType;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onSelectTab,
   queueCount,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
-  const menuItems: { id: TabType; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
-    { id: 'groups', label: 'My Groups', icon: <Users size={18} /> },
-    { id: 'composer', label: 'Create Post', icon: <PenSquare size={18} /> },
-    { id: 'queue', label: 'Posting Queue', icon: <ListOrdered size={18} />, badge: queueCount },
-    { id: 'history', label: 'History', icon: <HistoryIcon size={18} /> },
-    { id: 'ai', label: 'AI Writer', icon: <Sparkles size={18} /> },
-    { id: 'templates', label: 'Templates', icon: <FileCode2 size={18} /> },
-    { id: 'logs', label: 'Logs', icon: <FileText size={18} /> },
-    { id: 'settings', label: 'Settings', icon: <Settings size={18} /> },
+  const sections: { label: string; items: NavItem[] }[] = [
+    {
+      label: 'Workflow',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} strokeWidth={1.5} /> },
+        { id: 'groups', label: 'My groups', icon: <Users size={16} strokeWidth={1.5} /> },
+        { id: 'composer', label: 'Create post', icon: <PenSquare size={16} strokeWidth={1.5} /> },
+        { id: 'queue', label: 'Posting queue', icon: <ListOrdered size={16} strokeWidth={1.5} />, badge: queueCount },
+        { id: 'history', label: 'History', icon: <HistoryIcon size={16} strokeWidth={1.5} /> },
+      ],
+    },
+    {
+      label: 'Tools',
+      items: [
+        { id: 'ai', label: 'AI writer', icon: <Sparkles size={16} strokeWidth={1.5} /> },
+        { id: 'templates', label: 'Templates', icon: <FileCode2 size={16} strokeWidth={1.5} /> },
+      ],
+    },
+    {
+      label: 'System',
+      items: [
+        { id: 'logs', label: 'Logs', icon: <FileText size={16} strokeWidth={1.5} /> },
+        { id: 'settings', label: 'Settings', icon: <Settings size={16} strokeWidth={1.5} /> },
+      ],
+    },
   ];
 
   return (
-    <aside className="w-64 bg-slate-950 border-r border-slate-800 flex flex-col h-screen select-none flex-shrink-0">
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/70 md:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-surface-deep border-r border-hairline flex flex-col h-[100dvh] md:h-screen select-none flex-shrink-0 transform transition-transform duration-200 ease-out md:static md:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-800 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-indigo-500/20">
-          AI
-        </div>
-        <div>
-          <h1 className="font-bold text-white text-base leading-tight">AI Group Poster</h1>
-          <p className="text-[11px] text-slate-400 font-medium">Facebook Account Hub</p>
+      <div className="h-16 px-4 border-b border-hairline flex items-center gap-3">
+        <BrandMark size={28} />
+        <div className="min-w-0">
+          <h1 className="font-medium text-ink-primary text-[15px] leading-none truncate">
+            AI Group Poster
+          </h1>
+          <p className="text-xs text-ink-muted mt-1 leading-none">Dispatch console</p>
         </div>
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {menuItems.map(item => {
-          const isActive = currentTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => onSelectTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                isActive
-                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={isActive ? 'text-white' : 'text-slate-400'}>{item.icon}</span>
-                <span>{item.label}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
+      <nav className="flex-1 px-4 py-2 overflow-y-auto">
+        {sections.map((section, idx) => (
+          <div key={section.label} className={idx === 0 ? 'mt-2' : 'mt-6'}>
+            <div className="px-2 mb-2 text-xs font-normal text-ink-muted">
+              {section.label}
+            </div>
+            <div className="space-y-1">
+              {section.items.map(item => {
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      onCloseMobile?.();
+                    }}
+                    className={`relative w-full h-9 flex items-center justify-between px-2.5 rounded-lg text-[13px] transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft ${
+                      isActive
+                        ? 'bg-surface-raised text-ink-primary font-medium shadow-highlight'
+                        : 'text-ink-secondary font-normal hover:text-ink-primary hover:bg-surface-card'
                     }`}
                   >
-                    {item.badge}
-                  </span>
-                )}
-                {isActive && <ChevronRight size={14} className="opacity-70" />}
-              </div>
-            </button>
-          );
-        })}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-accent-soft"
+                      />
+                    )}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`w-4 flex items-center justify-center flex-shrink-0 ${isActive ? 'text-accent-text' : 'text-ink-muted'}`}>
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                          isActive
+                            ? 'bg-accent/20 text-accent-text'
+                            : 'text-ink-muted'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* Platform compliance badge */}
-      <div className="p-4 border-t border-slate-800/80 bg-slate-900/40">
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-          <ShieldCheck size={18} className="flex-shrink-0 mt-0.5 text-emerald-400" />
-          <div className="text-xs">
-            <div className="font-semibold text-emerald-200">100% User-Controlled</div>
-            <div className="text-[11px] text-emerald-300/80 mt-0.5">
-              Human approves every post. Zero bot bypass.
+      {/* Platform compliance footer */}
+      <div className="p-4 border-t border-hairline">
+        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-surface-card border border-hairline">
+          <ShieldCheck size={16} strokeWidth={1.5} className="flex-shrink-0 mt-0.5 text-semantic-positive" />
+          <div className="text-xs leading-4">
+            <div className="font-medium text-ink-primary">Human-reviewed queue</div>
+            <div className="text-[11px] text-ink-muted mt-0.5">
+              Every post waits for manual confirmation
             </div>
           </div>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

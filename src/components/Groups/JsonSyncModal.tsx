@@ -8,10 +8,7 @@ import {
   Check,
   ClipboardPaste,
   Download,
-  Share2,
-  Sparkles,
   CheckCircle2,
-  AlertTriangle,
   XCircle,
   FileCode2,
   ArrowRight,
@@ -49,65 +46,59 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const [isImporting, setIsImporting] = useState(false);
 
-  // Generate exported JSON string
   const exportedJson = useMemo(() => {
     return exportGroupsToJson(groups, accountName, 'pretty');
   }, [groups, accountName]);
 
-  // Live parsed result for pasted JSON
   const parsedSummary = useMemo(() => {
     return parseBulkGroupText(pasteText, importMode === 'merge' ? groups : []);
   }, [pasteText, groups, importMode]);
 
-  // Copy to clipboard
   const handleCopyJson = async () => {
     try {
       await navigator.clipboard.writeText(exportedJson);
       setCopied(true);
-      toast.success(`Copied ${groups.length} groups JSON! Now paste on your other device.`);
+      toast.success(`Copied ${groups.length} groups JSON`);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      toast.error('Failed to copy. Please select the text box and press Ctrl+C.');
+      toast.error('Copy failed. Select the text box and press Ctrl+C.');
     }
   };
 
-  // Download JSON file
   const handleDownloadJson = () => {
     if (groups.length === 0) {
-      toast.warning('No groups to download.');
+      toast.warning('No groups to download');
       return;
     }
     downloadFile(`facebook_groups_${Date.now()}.json`, exportedJson, 'application/json');
     toast.success('Downloaded group JSON file');
   };
 
-  // Paste from clipboard
   const handlePasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
       if (text && text.trim()) {
         setPasteText(text.trim());
-        toast.success('Pasted JSON from clipboard!');
+        toast.success('Pasted JSON from clipboard');
       } else {
-        toast.warning('Clipboard is empty or does not contain text');
+        toast.warning('Clipboard is empty');
       }
     } catch {
-      toast.error('Could not access clipboard. Please press Ctrl+V directly.');
+      toast.error('Clipboard access denied. Press Ctrl+V directly.');
     }
   };
 
-  // Perform import
   const handleApplyImport = async () => {
     const hasNew = parsedSummary.groupsToCreate.length > 0;
     const hasUpdates = parsedSummary.groupsToUpdate.length > 0;
 
     if (!hasNew && !hasUpdates && importMode === 'merge') {
-      toast.info('All groups in the pasted JSON are already up-to-date in your saved list.');
+      toast.info('All groups in the pasted JSON are already up to date');
       return;
     }
 
     if (parsedSummary.validItems.length === 0 && importMode === 'replace') {
-      toast.error('No valid groups found in the pasted JSON to replace.');
+      toast.error('No valid groups found in the pasted JSON');
       return;
     }
 
@@ -115,9 +106,8 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
     try {
       if (importMode === 'replace' && onReplaceAllGroups) {
         await onReplaceAllGroups(parsedSummary.groupsToCreate);
-        toast.success(`Replaced all groups with ${parsedSummary.groupsToCreate.length} groups from JSON!`);
+        toast.success(`Replaced groups with ${parsedSummary.groupsToCreate.length} imported entries`);
       } else {
-        // Merge mode: apply the complete merged list so both new groups are added and existing groups are updated
         if (onReplaceAllGroups) {
           await onReplaceAllGroups(parsedSummary.mergedGroups);
         } else {
@@ -125,11 +115,11 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
         }
 
         if (hasNew && hasUpdates) {
-          toast.success(`✨ ${parsedSummary.groupsToCreate.length} new groups added and ${parsedSummary.groupsToUpdate.length} existing groups updated!`);
+          toast.success(`Added ${parsedSummary.groupsToCreate.length} and updated ${parsedSummary.groupsToUpdate.length} groups`);
         } else if (hasNew) {
-          toast.success(`✨ Successfully added ${parsedSummary.groupsToCreate.length} new groups from JSON!`);
+          toast.success(`Added ${parsedSummary.groupsToCreate.length} groups`);
         } else {
-          toast.success(`✨ Successfully updated ${parsedSummary.groupsToUpdate.length} existing groups with new JSON data!`);
+          toast.success(`Updated ${parsedSummary.groupsToUpdate.length} groups`);
         }
       }
       setPasteText('');
@@ -145,60 +135,52 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="🔄 Cross-Device Group Transfer (JSON কপি ও পেস্ট)"
+      title="Cross-device group transfer"
+      description="Export your saved groups as JSON or import a snapshot from another device"
       maxWidth="2xl"
     >
       <div className="space-y-4">
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-800 -mx-6 px-6">
+        <div className="flex border-b border-hairline -mx-6 px-6">
           <button
             type="button"
             onClick={() => setActiveTab('copy')}
-            className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition-all ${
+            className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-2 border-b-2 transition-colors duration-150 ${
               activeTab === 'copy'
-                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
             }`}
           >
-            <Copy size={14} />
-            <span>১. এই ডিভাইসের গ্রুপ JSON কপি করুন ({groups.length})</span>
+            <Copy size={14} strokeWidth={1.5} />
+            <span>Export JSON ({groups.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('paste')}
-            className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition-all ${
+            className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-2 border-b-2 transition-colors duration-150 ${
               activeTab === 'paste'
-                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
             }`}
           >
-            <ClipboardPaste size={14} />
-            <span>২. অন্য ডিভাইস থেকে JSON পেস্ট করুন</span>
+            <ClipboardPaste size={14} strokeWidth={1.5} />
+            <span>Import JSON</span>
           </button>
         </div>
 
-        {/* ========================================================================= */}
-        {/* TAB 1: COPY JSON */}
-        {/* ========================================================================= */}
         {activeTab === 'copy' && (
-          <div className="space-y-3.5">
-            <div className="p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-xs text-slate-300 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-indigo-300">
-                <Sparkles size={15} className="text-indigo-400" />
-                <span>অন্য ডিভাইসে গ্রুপ নিতে এই কোডটি কপি করুন</span>
-              </div>
-              <p className="text-slate-300 leading-relaxed text-[11px]">
-                নিচের বাটনে ক্লিক করে কোডটি কপি করে মেসেঞ্জার, টেলিগ্রাম, ইমেইল বা নোটপ্যাডে রেখে দিন। অন্য ডিভাইসের এক্সটেনশনে গিয়ে শুধু <strong>"২. অন্য ডিভাইস থেকে JSON পেস্ট করুন"</strong> অপশনে পেস্ট করলেই সাথে সাথে সব গ্রুপ যুক্ত হয়ে যাবে।
-              </p>
+          <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-surface-bg border border-hairline text-xs text-ink-secondary leading-5">
+              এই কোডটি কপি করে অন্য ডিভাইসের এক্সটেনশনে Import JSON ট্যাবে পেস্ট করলে সব গ্রুপ যুক্ত হয়ে যাবে।
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                <FileCode2 size={15} className="text-indigo-400" />
-                <span>Group JSON Export Code</span>
-                <Badge variant="success" size="sm">
-                  {groups.length} Groups
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-ink-primary">
+                <FileCode2 size={14} strokeWidth={1.5} className="text-ink-secondary" />
+                <span>Group export payload</span>
+                <Badge variant="default" size="sm" dot={false}>
+                  {groups.length} groups
                 </Badge>
               </div>
 
@@ -206,124 +188,105 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
-                  icon={<Download size={13} />}
+                  icon={<Download size={14} strokeWidth={1.5} />}
                   onClick={handleDownloadJson}
                   disabled={groups.length === 0}
-                  className="text-xs"
                 >
                   Download .json
                 </Button>
 
                 <Button
-                  variant="primary"
+                  variant={copied ? 'success' : 'primary'}
                   size="sm"
-                  icon={copied ? <Check size={14} /> : <Copy size={14} />}
+                  icon={copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
                   onClick={handleCopyJson}
                   disabled={groups.length === 0}
-                  className={`font-bold transition-all text-xs ${
-                    copied
-                      ? 'bg-emerald-600 hover:bg-emerald-500'
-                      : 'bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30'
-                  }`}
                 >
-                  {copied ? '✓ Copied to Clipboard!' : 'Copy JSON Code'}
+                  {copied ? 'Copied' : 'Copy JSON'}
                 </Button>
               </div>
             </div>
 
-            {/* Code Box */}
-            <div className="relative">
-              <textarea
-                readOnly
-                rows={9}
-                value={groups.length > 0 ? exportedJson : '// No groups available to export.'}
-                onClick={e => (e.target as HTMLTextAreaElement).select()}
-                className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl font-mono text-[11px] text-indigo-200 leading-relaxed focus:outline-none focus:border-indigo-500 select-all cursor-text shadow-inner"
-              />
-            </div>
-
-            <div className="text-center text-[11px] text-slate-500">
-              Tip: Click inside the box to select all text, or click the <strong>Copy JSON Code</strong> button above.
-            </div>
+            <textarea
+              readOnly
+              rows={9}
+              value={groups.length > 0 ? exportedJson : '// No groups available to export'}
+              onClick={e => (e.target as HTMLTextAreaElement).select()}
+              className="w-full p-3 bg-surface-bg border border-hairline rounded-xl font-mono text-[11px] text-ink-secondary leading-relaxed focus:outline-none focus:border-accent-soft select-all cursor-text"
+            />
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* TAB 2: PASTE & IMPORT JSON */}
-        {/* ========================================================================= */}
         {activeTab === 'paste' && (
-          <div className="space-y-3.5">
-            <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-200">
-                  অন্য ডিভাইসের এক্সটেনশন থেকে কপি করা JSON এখানে দিন:
-                </span>
-                <button
-                  type="button"
-                  onClick={handlePasteFromClipboard}
-                  className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-all flex items-center gap-1 active:scale-95 shadow-sm"
-                >
-                  <ClipboardPaste size={13} />
-                  <span>Paste from Clipboard</span>
-                </button>
-              </div>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-ink-secondary">
+                অন্য ডিভাইসের JSON কোড পেস্ট করুন
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<ClipboardPaste size={14} strokeWidth={1.5} />}
+                onClick={handlePasteFromClipboard}
+              >
+                Paste clipboard
+              </Button>
             </div>
 
             <textarea
               rows={7}
               value={pasteText}
               onChange={e => setPasteText(e.target.value)}
-              placeholder={`Paste JSON code here...\nExample:\n{\n  "version": "1.0.0",\n  "groups": [\n    { "name": "Dhaka Market", "url": "https://facebook.com/groups/dhakasell" }\n  ]\n}`}
-              className="w-full p-3 bg-slate-950 border border-slate-700/80 focus:border-indigo-500 rounded-xl font-mono text-xs text-slate-100 placeholder-slate-500 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-inner"
+              placeholder={`{\n  "version": "1.0.0",\n  "groups": [\n    { "name": "Dhaka Market", "url": "https://facebook.com/groups/dhakasell" }\n  ]\n}`}
+              className="w-full p-3 bg-surface-bg border border-hairline focus:border-accent-soft rounded-xl font-mono text-xs text-ink-primary placeholder-ink-muted leading-relaxed focus:outline-none"
             />
 
-            {/* Live Verification Stats */}
             {pasteText.trim() && (
-              <div className="grid grid-cols-4 gap-2">
-                <div className="p-2 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex flex-col items-center justify-center text-center">
-                  <div className="flex items-center gap-1 text-[10px] text-emerald-300 font-semibold">
-                    <CheckCircle2 size={12} className="text-emerald-400" />
-                    <span>New Groups</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="p-2.5 rounded-xl bg-surface-bg border border-hairline text-center">
+                  <div className="flex items-center justify-center gap-1 text-[11px] text-ink-secondary">
+                    <CheckCircle2 size={12} strokeWidth={1.5} className="text-semantic-positive" />
+                    <span>New</span>
                   </div>
-                  <span className="text-base font-bold font-mono text-emerald-400 pt-0.5">
+                  <div className="text-base font-medium font-mono text-semantic-positive tabular-nums mt-0.5">
                     {parsedSummary.groupsToCreate.length}
-                  </span>
+                  </div>
                 </div>
 
-                <div className="p-2 rounded-xl bg-blue-950/30 border border-blue-500/30 flex flex-col items-center justify-center text-center">
-                  <div className="flex items-center gap-1 text-[10px] text-blue-300 font-semibold">
-                    <RefreshCw size={12} className="text-blue-400" />
+                <div className="p-2.5 rounded-xl bg-surface-bg border border-hairline text-center">
+                  <div className="flex items-center justify-center gap-1 text-[11px] text-ink-secondary">
+                    <RefreshCw size={12} strokeWidth={1.5} className="text-accent-text" />
                     <span>Updates</span>
                   </div>
-                  <span className="text-base font-bold font-mono text-blue-400 pt-0.5">
+                  <div className="text-base font-medium font-mono text-accent-text tabular-nums mt-0.5">
                     {parsedSummary.groupsToUpdate.length}
-                  </span>
+                  </div>
                 </div>
 
-                <div className="p-2 rounded-xl bg-slate-900 border border-slate-700/60 flex flex-col items-center justify-center text-center">
-                  <div className="flex items-center gap-1 text-[10px] text-slate-400 font-semibold">
-                    <Check size={12} className="text-slate-400" />
+                <div className="p-2.5 rounded-xl bg-surface-bg border border-hairline text-center">
+                  <div className="flex items-center justify-center gap-1 text-[11px] text-ink-secondary">
+                    <Check size={12} strokeWidth={1.5} className="text-ink-muted" />
                     <span>Identical</span>
                   </div>
-                  <span className="text-base font-bold font-mono text-slate-400 pt-0.5">
+                  <div className="text-base font-medium font-mono text-ink-secondary tabular-nums mt-0.5">
                     {Math.max(0, parsedSummary.duplicateItems.length - parsedSummary.groupsToUpdate.length)}
-                  </span>
+                  </div>
                 </div>
 
-                <div className="p-2 rounded-xl bg-rose-950/30 border border-rose-500/30 flex flex-col items-center justify-center text-center">
-                  <div className="flex items-center gap-1 text-[10px] text-rose-300 font-semibold">
-                    <XCircle size={12} className="text-rose-400" />
+                <div className="p-2.5 rounded-xl bg-surface-bg border border-hairline text-center">
+                  <div className="flex items-center justify-center gap-1 text-[11px] text-ink-secondary">
+                    <XCircle size={12} strokeWidth={1.5} className="text-semantic-negative" />
                     <span>Invalid</span>
                   </div>
-                  <span className="text-base font-bold font-mono text-rose-400 pt-0.5">
+                  <div className="text-base font-medium font-mono text-semantic-negative tabular-nums mt-0.5">
                     {parsedSummary.invalidItems.length}
-                  </span>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Merge vs Replace Mode */}
-            <div className="flex items-center gap-4 px-1 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
@@ -331,9 +294,9 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
                   value="merge"
                   checked={importMode === 'merge'}
                   onChange={() => setImportMode('merge')}
-                  className="text-indigo-600 focus:ring-0"
+                  className="text-accent focus:ring-0"
                 />
-                <span>Merge & Update (নতুন গ্রুপ যোগ ও বিদ্যমান গ্রুপ আপডেট)</span>
+                <span>Merge and update existing</span>
               </label>
 
               {onReplaceAllGroups && (
@@ -344,52 +307,45 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
                     value="replace"
                     checked={importMode === 'replace'}
                     onChange={() => setImportMode('replace')}
-                    className="text-rose-500 focus:ring-0"
+                    className="text-semantic-negative focus:ring-0"
                   />
-                  <span className="text-rose-300">Replace all groups (আগের সব মুছে এটি রাখুন)</span>
+                  <span className="text-semantic-negative">Replace all groups</span>
                 </label>
               )}
             </div>
 
-            {/* Preview of Detected Groups */}
             {(parsedSummary.groupsToCreate.length > 0 || parsedSummary.groupsToUpdate.length > 0) && (
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-slate-400 flex items-center justify-between">
-                  <span>Detected Groups to Process:</span>
-                  <span className="text-[10px] text-slate-500">
+                <div className="text-xs text-ink-secondary flex items-center justify-between">
+                  <span>Detected changes</span>
+                  <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                     {parsedSummary.groupsToCreate.length} new · {parsedSummary.groupsToUpdate.length} updating
                   </span>
                 </div>
-                <div className="max-h-36 overflow-y-auto space-y-1 p-2 bg-slate-950 rounded-xl border border-slate-800 divide-y divide-slate-800/60">
-                  {/* Newly created */}
+                <div className="max-h-36 overflow-y-auto p-2 bg-surface-bg rounded-xl border border-hairline divide-y divide-hairline">
                   {parsedSummary.groupsToCreate.map((item, idx) => (
-                    <div key={`new-${idx}`} className="flex items-center justify-between gap-3 pt-1.5 pb-1 first:pt-0">
+                    <div key={`new-${idx}`} className="flex items-center justify-between gap-3 py-1.5 px-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[9px] font-bold font-mono text-emerald-400 bg-emerald-950/80 px-1.5 py-0.5 rounded">
-                          +NEW
+                        <span className="text-[10px] font-mono text-semantic-positive bg-semantic-positive/10 px-1.5 py-0.5 rounded">
+                          New
                         </span>
-                        <span className="text-xs font-medium text-slate-200 truncate">
-                          {item.name}
-                        </span>
+                        <span className="text-xs text-ink-primary truncate">{item.name}</span>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-400 truncate max-w-[170px]">
+                      <span className="text-[11px] font-mono text-ink-muted truncate max-w-[170px]">
                         {item.url}
                       </span>
                     </div>
                   ))}
 
-                  {/* Existing updated */}
                   {parsedSummary.groupsToUpdate.map((item, idx) => (
-                    <div key={`upd-${idx}`} className="flex items-center justify-between gap-3 pt-1.5 pb-1">
+                    <div key={`upd-${idx}`} className="flex items-center justify-between gap-3 py-1.5 px-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[9px] font-bold font-mono text-blue-400 bg-blue-950/80 px-1.5 py-0.5 rounded">
-                          UPDATE
+                        <span className="text-[10px] font-mono text-accent-text bg-accent/15 px-1.5 py-0.5 rounded">
+                          Update
                         </span>
-                        <span className="text-xs font-medium text-slate-200 truncate">
-                          {item.name}
-                        </span>
+                        <span className="text-xs text-ink-primary truncate">{item.name}</span>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-400 truncate max-w-[170px]">
+                      <span className="text-[11px] font-mono text-ink-muted truncate max-w-[170px]">
                         {item.url}
                       </span>
                     </div>
@@ -398,32 +354,28 @@ export const JsonSyncModal: React.FC<JsonSyncModalProps> = ({
               </div>
             )}
 
-            {/* Import Action */}
-            <div className="pt-2">
-              <Button
-                variant="primary"
-                size="md"
-                icon={<ArrowRight size={16} />}
-                isLoading={isImporting}
-                disabled={
-                  importMode === 'merge'
-                    ? parsedSummary.groupsToCreate.length === 0 && parsedSummary.groupsToUpdate.length === 0
-                    : parsedSummary.validItems.length === 0
-                }
-                onClick={handleApplyImport}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 font-bold py-2.5 shadow-md shadow-emerald-600/20"
-              >
-                {parsedSummary.groupsToCreate.length > 0 || parsedSummary.groupsToUpdate.length > 0
-                  ? `Import & Save (${parsedSummary.groupsToCreate.length} New, ${parsedSummary.groupsToUpdate.length} Updates)`
-                  : 'Import Groups from JSON'}
-              </Button>
-            </div>
+            <Button
+              variant="accent"
+              size="md"
+              icon={<ArrowRight size={16} strokeWidth={1.5} />}
+              isLoading={isImporting}
+              disabled={
+                importMode === 'merge'
+                  ? parsedSummary.groupsToCreate.length === 0 && parsedSummary.groupsToUpdate.length === 0
+                  : parsedSummary.validItems.length === 0
+              }
+              onClick={handleApplyImport}
+              className="w-full"
+            >
+              {parsedSummary.groupsToCreate.length > 0 || parsedSummary.groupsToUpdate.length > 0
+                ? `Import (${parsedSummary.groupsToCreate.length} new, ${parsedSummary.groupsToUpdate.length} updates)`
+                : 'Import groups from JSON'}
+            </Button>
           </div>
         )}
 
-        {/* Modal Close Footer */}
-        <div className="flex justify-end pt-3 border-t border-slate-800">
-          <Button variant="secondary" size="md" onClick={onClose} disabled={isImporting}>
+        <div className="flex justify-end pt-3 border-t border-hairline">
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={isImporting}>
             Close
           </Button>
         </div>

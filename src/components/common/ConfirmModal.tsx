@@ -28,23 +28,26 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="md">
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3">
         <div
-          className={`p-3 rounded-full flex-shrink-0 ${
-            isDestructive ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'
+          className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 border ${
+            isDestructive
+              ? 'bg-semantic-negative/10 border-semantic-negative/25 text-semantic-negative'
+              : 'bg-semantic-warning/10 border-semantic-warning/25 text-semantic-warning'
           }`}
         >
-          <AlertTriangle size={24} />
+          <AlertTriangle size={16} strokeWidth={1.5} />
         </div>
-        <div className="text-sm text-slate-300 leading-relaxed">{message}</div>
+        <div className="text-[13px] text-ink-secondary leading-5 pt-0.5">{message}</div>
       </div>
 
-      <div className="mt-6 flex items-center justify-end gap-3">
-        <Button variant="secondary" onClick={onClose} disabled={isLoading}>
+      <div className="mt-6 flex items-center justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={onClose} disabled={isLoading}>
           {cancelLabel}
         </Button>
         <Button
           variant={isDestructive ? 'danger' : 'primary'}
+          size="sm"
           onClick={onConfirm}
           isLoading={isLoading}
         >

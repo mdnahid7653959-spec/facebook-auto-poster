@@ -10,8 +10,6 @@ import {
   Edit2,
   Copy,
   Trash2,
-  CheckCircle2,
-  FileCode2,
   Star,
 } from 'lucide-react';
 import { generateId } from '../../utils/helpers';
@@ -35,7 +33,6 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
   const [editingTemplate, setEditingTemplate] = useState<PostTemplate | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Form
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
   const [isDefault, setIsDefault] = useState(false);
@@ -43,16 +40,16 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const standardVariables = [
-    { tag: '{product_name}', label: 'Product Name' },
+    { tag: '{product_name}', label: 'Product name' },
     { tag: '{price}', label: 'Price' },
-    { tag: '{old_price}', label: 'Old Price' },
+    { tag: '{old_price}', label: 'Old price' },
     { tag: '{description}', label: 'Description' },
     { tag: '{features}', label: 'Features' },
     { tag: '{location}', label: 'Location' },
     { tag: '{delivery_info}', label: 'Delivery' },
     { tag: '{contact_info}', label: 'Contact' },
-    { tag: '{call_to_action}', label: 'Call To Action' },
-    { tag: '{caption}', label: 'AI Caption' },
+    { tag: '{call_to_action}', label: 'Call to action' },
+    { tag: '{caption}', label: 'AI caption' },
   ];
 
   const handleOpenAdd = (tpl?: PostTemplate) => {
@@ -63,7 +60,7 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
       setIsDefault(Boolean(tpl.isDefault));
     } else {
       setEditingTemplate(null);
-      setName('New Marketplace Template');
+      setName('New marketplace template');
       setContent('{product_name}\n\nPrice: {price}\n\n{description}\n\nLocation: {location}\nContact: {contact_info}\n\n{call_to_action}');
       setIsDefault(false);
     }
@@ -86,7 +83,7 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !content.trim()) {
-      toast.error('Template Name and Content are required');
+      toast.error('Template name and content are required');
       return;
     }
 
@@ -119,7 +116,6 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
   };
 
   const handleSetDefault = async (tpl: PostTemplate) => {
-    // If setting default, update this template and others
     for (const t of templates) {
       if (t.id === tpl.id) {
         await onSaveTemplate({ ...t, isDefault: true, updatedAt: Date.now() });
@@ -132,21 +128,21 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-bold text-white">Post Templates</h3>
-          <p className="text-xs text-slate-400">
-            Create reusable templates with dynamic variables like {'{product_name}'} and {'{price}'}.
+          <h3 className="text-base font-medium text-ink-primary">Post templates</h3>
+          <p className="text-xs text-ink-secondary mt-0.5">
+            Reusable layouts with dynamic variables like {'{product_name}'} and {'{price}'}
           </p>
         </div>
 
         <Button
           variant="primary"
           size="sm"
-          icon={<Plus size={14} />}
+          icon={<Plus size={14} strokeWidth={1.5} />}
           onClick={() => handleOpenAdd()}
         >
-          Create Template
+          Create template
         </Button>
       </div>
 
@@ -155,12 +151,12 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
           <Card
             key={tpl.id}
             title={
-              <div className="flex items-center gap-2">
-                <span>{tpl.name}</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate">{tpl.name}</span>
                 {tpl.isDefault && (
-                  <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full font-bold">
+                  <Badge variant="info" size="sm" dot={false}>
                     Default
-                  </span>
+                  </Badge>
                 )}
               </div>
             }
@@ -168,49 +164,53 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
               <div className="flex items-center gap-1">
                 {!tpl.isDefault && (
                   <button
+                    type="button"
                     onClick={() => handleSetDefault(tpl)}
                     title="Set as default template"
-                    className="p-1 rounded hover:bg-slate-800 text-slate-500 hover:text-amber-400"
+                    className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-semantic-warning"
                   >
-                    <Star size={14} />
+                    <Star size={14} strokeWidth={1.5} />
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => handleDuplicate(tpl)}
                   title="Duplicate"
-                  className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white"
+                  className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-ink-primary"
                 >
-                  <Copy size={13} />
+                  <Copy size={14} strokeWidth={1.5} />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleOpenAdd(tpl)}
                   title="Edit"
-                  className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white"
+                  className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-ink-primary"
                 >
-                  <Edit2 size={13} />
+                  <Edit2 size={14} strokeWidth={1.5} />
                 </button>
                 {templates.length > 1 && (
                   <button
+                    type="button"
                     onClick={() => setDeletingId(tpl.id)}
                     title="Delete"
-                    className="p-1 rounded hover:bg-slate-800 text-slate-500 hover:text-red-400"
+                    className="p-1.5 rounded-md hover:bg-surface-raised text-ink-muted hover:text-semantic-negative"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} strokeWidth={1.5} />
                   </button>
                 )}
               </div>
             }
           >
             <div className="space-y-3 text-xs">
-              <pre className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-[11px] text-slate-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">
+              <pre className="bg-surface-bg border border-hairline rounded-lg p-3 text-[11px] text-ink-secondary font-mono whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">
                 {tpl.content}
               </pre>
 
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {tpl.variables?.map(v => (
                   <span
                     key={v}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/40 font-mono"
+                    className="text-[11px] px-1.5 py-0.5 rounded bg-surface-bg text-ink-secondary border border-hairline font-mono"
                   >
                     {`{${v}}`}
                   </span>
@@ -221,37 +221,36 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
         ))}
       </div>
 
-      {/* Add / Edit Template Modal */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingTemplate ? 'Edit Template' : 'Create Post Template'}
-        description="Write text and click variable tags below to insert dynamic product placeholders."
+        title={editingTemplate ? 'Edit template' : 'Create post template'}
+        description="Write your layout and click variable tags to insert placeholders"
         maxWidth="2xl"
       >
         <form onSubmit={handleSave} className="space-y-4 text-xs">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Template Name *</label>
+            <label className="block text-ink-secondary font-medium mb-1">Template name *</label>
             <input
               type="text"
               required
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
             />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1.5">
-              Click to insert dynamic variables into template:
+            <label className="block text-ink-secondary font-medium mb-1.5">
+              Dynamic variables
             </label>
-            <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-950 border border-slate-800 rounded-lg">
+            <div className="flex flex-wrap gap-1.5 p-2.5 bg-surface-bg border border-hairline rounded-lg">
               {standardVariables.map(v => (
                 <button
                   key={v.tag}
                   type="button"
                   onClick={() => handleInsertVariable(v.tag)}
-                  className="px-2 py-1 rounded bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white font-mono text-[11px] transition"
+                  className="px-2 py-1 rounded-md bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-secondary hover:text-ink-primary font-mono text-[11px] transition-colors duration-150"
                   title={`Insert ${v.label}`}
                 >
                   {v.tag}
@@ -261,42 +260,38 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Template Content *</label>
+            <label className="block text-ink-secondary font-medium mb-1">Template content *</label>
             <textarea
               ref={textareaRef}
               required
               rows={9}
               value={content}
               onChange={e => setContent(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-white font-mono text-xs focus:outline-none focus:border-indigo-500 leading-relaxed"
+              className="w-full bg-surface-bg border border-hairline rounded-lg p-3 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft leading-relaxed"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
-              id="isDefaultTpl"
               checked={isDefault}
               onChange={e => setIsDefault(e.target.checked)}
-              className="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+              className="rounded bg-surface-bg border-hairline-strong text-accent focus:ring-0"
             />
-            <label htmlFor="isDefaultTpl" className="text-slate-300 cursor-pointer">
-              Set as default template for new posts
-            </label>
-          </div>
+            <span className="text-ink-secondary">Set as default template for new posts</span>
+          </label>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" type="button" onClick={() => setIsModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-hairline">
+            <Button variant="secondary" size="sm" type="button" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit">
-              Save Template
+            <Button variant="primary" size="sm" type="submit">
+              Save template
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={deletingId !== null}
         onClose={() => setDeletingId(null)}
@@ -307,7 +302,7 @@ export const TemplatesManager: React.FC<TemplatesManagerProps> = ({
             setDeletingId(null);
           }
         }}
-        title="Delete Template"
+        title="Delete template"
         message="Are you sure you want to delete this template?"
         confirmLabel="Delete"
       />

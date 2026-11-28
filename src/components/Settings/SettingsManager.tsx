@@ -3,24 +3,19 @@ import { AppSettings, BackupData } from '../../types/settings';
 import { AIProviderType, AILanguage, AIStyle } from '../../types/ai';
 import { Card } from '../common/Card';
 import { Button } from '../common/Button';
-import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import {
   Save,
   Download,
   Upload,
-  RefreshCw,
   Eye,
   EyeOff,
-  Shield,
   Sliders,
   Sparkles,
   Database,
   Webhook,
   Globe,
-  AlertTriangle,
-  CheckCircle2,
 } from 'lucide-react';
 import { createFullBackup, inspectBackupJson, restoreFromBackup, RestorePreview } from '../../services/backup/backup-service';
 import { downloadFile } from '../../utils/helpers';
@@ -43,12 +38,9 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
 
   const [activeTab, setActiveTab] = useState<'general' | 'queue' | 'ai' | 'facebook' | 'webhook' | 'storage'>('ai');
 
-  // Working state copy
   const [formData, setFormData] = useState<AppSettings>(settings);
   const [showApiKey, setShowApiKey] = useState(false);
 
-  // Backup & restore state
-  const [backupFileText, setBackupFileText] = useState<string>('');
   const [backupPreview, setBackupPreview] = useState<RestorePreview | null>(null);
   const [parsedBackup, setParsedBackup] = useState<BackupData | null>(null);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
@@ -69,12 +61,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
 
     setFormData(prev => ({
       ...prev,
-      ai: {
-        ...prev.ai,
-        provider,
-        endpoint,
-        model,
-      },
+      ai: { ...prev.ai, provider, endpoint, model },
     }));
   };
 
@@ -82,8 +69,8 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
     setIsSaving(true);
     try {
       await onSaveSettings(formData);
-      toast.success('Settings saved successfully!');
-    } catch (err) {
+      toast.success('Settings saved');
+    } catch {
       toast.error('Failed to save settings');
     } finally {
       setIsSaving(false);
@@ -94,7 +81,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
     const backup = await createFullBackup();
     const jsonStr = JSON.stringify(backup, null, 2);
     downloadFile(`ai-group-poster-backup-${Date.now()}.json`, jsonStr, 'application/json');
-    toast.success('System backup exported successfully!');
+    toast.success('Backup exported');
   };
 
   const handleBackupFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +91,6 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
-      setBackupFileText(text);
       const { preview, parsed, error } = inspectBackupJson(text);
       if (error || !preview || !parsed) {
         toast.error(error || 'Invalid backup file');
@@ -123,132 +109,89 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
     try {
       await restoreFromBackup(parsedBackup, mode);
       await onReloadData();
-      toast.success(`Backup restored in ${mode} mode!`);
+      toast.success(`Backup restored (${mode.toLowerCase()})`);
       setIsBackupModalOpen(false);
-    } catch (err) {
+    } catch {
       toast.error('Failed to restore backup');
     }
   };
 
+  const tabs: { id: typeof activeTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'ai', label: 'AI configuration', icon: <Sparkles size={16} strokeWidth={1.5} /> },
+    { id: 'queue', label: 'Queue & pacing', icon: <Sliders size={16} strokeWidth={1.5} /> },
+    { id: 'general', label: 'General', icon: <Sliders size={16} strokeWidth={1.5} /> },
+    { id: 'facebook', label: 'Facebook & helper', icon: <Globe size={16} strokeWidth={1.5} /> },
+    { id: 'webhook', label: 'Webhook / n8n', icon: <Webhook size={16} strokeWidth={1.5} /> },
+    { id: 'storage', label: 'Backup & storage', icon: <Database size={16} strokeWidth={1.5} /> },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-bold text-white">System Settings</h3>
-          <p className="text-xs text-slate-400">
-            Configure AI credentials, queue pacing safeguards, Facebook domains, and backup policies.
+          <h3 className="text-base font-medium text-ink-primary">System settings</h3>
+          <p className="text-xs text-ink-secondary mt-0.5">
+            AI credentials, queue pacing, Facebook domains, and local storage backups
           </p>
         </div>
 
         <Button
           variant="primary"
           size="sm"
-          icon={<Save size={14} />}
+          icon={<Save size={14} strokeWidth={1.5} />}
           isLoading={isSaving}
           onClick={handleSaveAll}
         >
-          Save Changes
+          Save changes
         </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Settings Tab Navigation */}
         <div className="md:col-span-3 space-y-1">
-          <button
-            onClick={() => setActiveTab('ai')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'ai'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Sparkles size={16} />
-            <span>AI Configuration</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('queue')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'queue'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Sliders size={16} />
-            <span>Queue & Pacing</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('general')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'general'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Sliders size={16} />
-            <span>General Preferences</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('facebook')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'facebook'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Globe size={16} />
-            <span>Facebook & Helper</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('webhook')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'webhook'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Webhook size={16} />
-            <span>Webhook / n8n</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('storage')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-              activeTab === 'storage'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white hover:bg-slate-900'
-            }`}
-          >
-            <Database size={16} />
-            <span>Backup & Storage</span>
-          </button>
+          {tabs.map(t => {
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`relative w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-[13px] transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-surface-raised text-ink-primary font-medium shadow-highlight'
+                    : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card'
+                }`}
+              >
+                {isActive && (
+                  <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-accent-soft" />
+                )}
+                <span className={isActive ? 'text-accent-text' : 'text-ink-muted'}>{t.icon}</span>
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab Content Panels */}
         <div className="md:col-span-9 space-y-4">
-          {/* AI Settings Tab */}
           {activeTab === 'ai' && (
-            <Card title="AI Provider Configuration" subtitle="Configure modular OpenAI, Google Gemini, or Custom endpoint">
+            <Card title="AI provider configuration" subtitle="OpenAI, Google Gemini, or any OpenAI-compatible endpoint">
               <div className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1.5">AI Provider</label>
+                  <label className="block text-ink-secondary font-medium mb-2">Provider</label>
                   <div className="grid grid-cols-3 gap-3">
                     {(['openai', 'gemini', 'custom'] as AIProviderType[]).map(p => (
                       <button
                         key={p}
                         type="button"
                         onClick={() => handleProviderPresetChange(p)}
-                        className={`p-3 rounded-xl border text-center font-bold capitalize transition ${
+                        className={`h-10 px-3 rounded-lg border text-center font-medium transition-colors duration-150 ${
                           formData.ai.provider === p
-                            ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300 shadow'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                            ? 'bg-accent/15 border-accent-soft text-ink-primary'
+                            : 'bg-surface-bg border-hairline text-ink-secondary hover:border-hairline-strong'
                         }`}
                       >
-                        {p === 'openai' ? 'OpenAI (or Compatible)' : p === 'gemini' ? 'Google Gemini' : 'Custom API'}
+                        {p === 'openai' ? 'OpenAI' : p === 'gemini' ? 'Google Gemini' : 'Custom API'}
                       </button>
                     ))}
                   </div>
@@ -256,7 +199,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">API Base Endpoint</label>
+                    <label className="block text-ink-secondary font-medium mb-1">API base endpoint</label>
                     <input
                       type="text"
                       value={formData.ai.endpoint}
@@ -266,12 +209,12 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, endpoint: e.target.value },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Model Name</label>
+                    <label className="block text-ink-secondary font-medium mb-1">Model name</label>
                     <input
                       type="text"
                       placeholder={formData.ai.provider === 'gemini' ? 'gemini-1.5-flash' : 'gpt-4o-mini'}
@@ -282,14 +225,14 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, model: e.target.value },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
-                    API Key {formData.ai.provider !== 'custom' && '*'}
+                  <label className="block text-ink-secondary font-medium mb-1">
+                    API key {formData.ai.provider !== 'custom' && '*'}
                   </label>
                   <div className="relative">
                     <input
@@ -302,24 +245,25 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, apiKey: e.target.value },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 pr-10 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 pr-10 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft"
                     />
                     <button
                       type="button"
                       onClick={() => setShowApiKey(!showApiKey)}
-                      className="absolute right-3 top-3 text-slate-500 hover:text-white"
+                      aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary"
                     >
-                      {showApiKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                      {showApiKey ? <EyeOff size={14} strokeWidth={1.5} /> : <Eye size={14} strokeWidth={1.5} />}
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Stored securely in Chrome local extension storage. Never transmitted to third-party tracking servers.
+                  <p className="text-[11px] text-ink-muted mt-1.5">
+                    Stored in Chrome local extension storage only
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className="block text-ink-secondary font-medium mb-1 tabular-nums">
                       Temperature ({formData.ai.temperature})
                     </label>
                     <input
@@ -334,12 +278,12 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, temperature: parseFloat(e.target.value) },
                         })
                       }
-                      className="w-full accent-indigo-500"
+                      className="w-full accent-accent mt-2"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Default Language</label>
+                    <label className="block text-ink-secondary font-medium mb-1">Default language</label>
                     <select
                       value={formData.ai.defaultLanguage}
                       onChange={e =>
@@ -348,7 +292,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, defaultLanguage: e.target.value as AILanguage },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                     >
                       <option value="Bangla">Bangla</option>
                       <option value="Banglish">Banglish</option>
@@ -357,7 +301,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Default Style</label>
+                    <label className="block text-ink-secondary font-medium mb-1">Default style</label>
                     <select
                       value={formData.ai.defaultStyle}
                       onChange={e =>
@@ -366,7 +310,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                           ai: { ...formData.ai, defaultStyle: e.target.value as AIStyle },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                     >
                       <option value="Marketplace">Marketplace</option>
                       <option value="Professional">Professional</option>
@@ -382,15 +326,14 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
             </Card>
           )}
 
-          {/* Queue & Pacing Settings Tab */}
           {activeTab === 'queue' && (
-            <Card title="Queue & Pacing Safeguards" subtitle="Human pacing rules to ensure platform safety and prevent rapid posting">
+            <Card title="Queue and pacing safeguards" subtitle="Human pacing rules between sequential group openings">
               <div className="space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-surface-bg border border-hairline rounded-xl gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Auto-Open Next Group Tab</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Automatically navigate browser to the next group after you confirm "Mark as Posted".
+                    <h4 className="font-medium text-ink-primary">Auto-open next group tab</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Navigate to the next queued group after you confirm Mark as posted.
                     </p>
                   </div>
                   <input
@@ -402,15 +345,15 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         queue: { ...formData.queue, autoOpenNextGroup: e.target.checked },
                       })
                     }
-                    className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                    className="w-4 h-4 rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-surface-bg border border-hairline rounded-xl gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Require Confirmation Before Continuing</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Ensures the extension never skips ahead without an explicit click.
+                    <h4 className="font-medium text-ink-primary">Require manual confirmation</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Never advance the queue without explicit user confirmation.
                     </p>
                   </div>
                   <input
@@ -422,49 +365,40 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         queue: { ...formData.queue, requireConfirmation: e.target.checked },
                       })
                     }
-                    className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                    className="w-4 h-4 rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
-                    <label className="block text-slate-300 font-semibold mb-1">
-                      Pacing Delay Between Groups (seconds)
+                  <div className="p-4 bg-surface-bg border border-hairline rounded-xl space-y-2.5">
+                    <label className="block text-ink-secondary font-medium">
+                      Delay between groups (seconds)
                     </label>
-                    <div className="flex gap-2 mb-2">
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, queue: { ...formData.queue, delayBetweenItemsSec: 0 } })}
-                        className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-all ${
-                          formData.queue.delayBetweenItemsSec === 0
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
-                        }`}
-                      >
-                        ⚡ 0s (Super Fast Turbo)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, queue: { ...formData.queue, delayBetweenItemsSec: 2 } })}
-                        className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-all ${
-                          formData.queue.delayBetweenItemsSec === 2
-                            ? 'bg-indigo-600 text-white shadow-sm'
-                            : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
-                        }`}
-                      >
-                        2s
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, queue: { ...formData.queue, delayBetweenItemsSec: 5 } })}
-                        className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-all ${
-                          formData.queue.delayBetweenItemsSec === 5
-                            ? 'bg-indigo-600 text-white shadow-sm'
-                            : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
-                        }`}
-                      >
-                        5s
-                      </button>
+                    <div className="flex gap-2">
+                      {[
+                        { sec: 0, label: '0s' },
+                        { sec: 2, label: '2s' },
+                        { sec: 5, label: '5s' },
+                        { sec: 10, label: '10s' },
+                      ].map(opt => (
+                        <button
+                          key={opt.sec}
+                          type="button"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              queue: { ...formData.queue, delayBetweenItemsSec: opt.sec },
+                            })
+                          }
+                          className={`h-7 px-2.5 text-xs rounded-md font-mono font-medium transition-colors duration-150 tabular-nums ${
+                            formData.queue.delayBetweenItemsSec === opt.sec
+                              ? 'bg-accent text-white'
+                              : 'bg-surface-card border border-hairline text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                     <input
                       type="number"
@@ -474,19 +408,16 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                       onChange={e =>
                         setFormData({
                           ...formData,
-                          queue: { ...formData.queue, delayBetweenItemsSec: parseInt(e.target.value) || 0 },
+                          queue: { ...formData.queue, delayBetweenItemsSec: parseInt(e.target.value, 10) || 0 },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-card border border-hairline rounded-lg px-3 font-mono text-ink-primary focus:outline-none focus:border-accent-soft tabular-nums"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Set to 0s for maximum speed (⚡ Super Fast Instant posting).
-                    </p>
                   </div>
 
-                  <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
-                    <label className="block text-slate-300 font-semibold mb-1">
-                      Maximum Posts Per Session
+                  <div className="p-4 bg-surface-bg border border-hairline rounded-xl space-y-2.5">
+                    <label className="block text-ink-secondary font-medium">
+                      Maximum posts per session
                     </label>
                     <input
                       type="number"
@@ -496,13 +427,13 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                       onChange={e =>
                         setFormData({
                           ...formData,
-                          queue: { ...formData.queue, maxItemsPerSession: parseInt(e.target.value) || 50 },
+                          queue: { ...formData.queue, maxItemsPerSession: parseInt(e.target.value, 10) || 50 },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-surface-card border border-hairline rounded-lg px-3 font-mono text-ink-primary focus:outline-none focus:border-accent-soft tabular-nums"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Automatically pauses queue after this count.
+                    <p className="text-[11px] text-ink-muted">
+                      Pauses the queue automatically after reaching this count
                     </p>
                   </div>
                 </div>
@@ -510,12 +441,11 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
             </Card>
           )}
 
-          {/* General Preferences Tab */}
           {activeTab === 'general' && (
-            <Card title="General Preferences" subtitle="Extension branding, theme, and desktop alerts">
+            <Card title="General preferences" subtitle="Extension display name and desktop alerts">
               <div className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Extension Name</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Extension name</label>
                   <input
                     type="text"
                     value={formData.general.extensionName}
@@ -525,15 +455,15 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         general: { ...formData.general, extensionName: e.target.value },
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-surface-bg border border-hairline rounded-xl gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Browser Notifications</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Show Chrome notifications when a group is opened, paused, or finished.
+                    <h4 className="font-medium text-ink-primary">Browser notifications</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Show Chrome alerts when a group opens, pauses, or finishes
                     </p>
                   </div>
                   <input
@@ -545,22 +475,21 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         general: { ...formData.general, notificationsEnabled: e.target.checked },
                       })
                     }
-                    className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                    className="w-4 h-4 rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                   />
                 </div>
               </div>
             </Card>
           )}
 
-          {/* Facebook & Helper Tab */}
           {activeTab === 'facebook' && (
-            <Card title="Facebook Page Detection & Helper Panel" subtitle="Floating dock settings when visiting Facebook Groups">
+            <Card title="Facebook page detection" subtitle="In-page helper panel visibility on Facebook groups">
               <div className="space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-surface-bg border border-hairline rounded-xl gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Enable In-Page Helper Dock</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Renders the non-invasive collapsible helper widget on Facebook group pages.
+                    <h4 className="font-medium text-ink-primary">Enable in-page helper dock</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Render the collapsible dispatch helper on active queue tabs
                     </p>
                   </div>
                   <input
@@ -572,13 +501,13 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         facebook: { ...formData.facebook, helperDockEnabled: e.target.checked },
                       })
                     }
-                    className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                    className="w-4 h-4 rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
-                    Supported Facebook Domains (comma separated)
+                  <label className="block text-ink-secondary font-medium mb-1">
+                    Supported domains (comma separated)
                   </label>
                   <input
                     type="text"
@@ -592,22 +521,21 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         },
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 font-mono text-ink-primary focus:outline-none focus:border-accent-soft"
                   />
                 </div>
               </div>
             </Card>
           )}
 
-          {/* Webhook Settings Tab */}
           {activeTab === 'webhook' && (
-            <Card title="Webhook / n8n Automation (Optional)" subtitle="Dispatch event payloads to n8n, Make, or Zapier workflows">
+            <Card title="Webhook / n8n integration" subtitle="Optional event dispatches to n8n, Make, or Zapier">
               <div className="space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-surface-bg border border-hairline rounded-xl gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Enable Webhook Dispatches</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Disabled by default. Only sends events when enabled here.
+                    <h4 className="font-medium text-ink-primary">Enable webhook dispatches</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Disabled by default until an endpoint is configured
                     </p>
                   </div>
                   <input
@@ -619,12 +547,12 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         webhook: { ...formData.webhook, enabled: e.target.checked },
                       })
                     }
-                    className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0"
+                    className="w-4 h-4 rounded bg-surface-card border-hairline-strong text-accent focus:ring-0"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Webhook Endpoint URL</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Webhook endpoint URL</label>
                   <input
                     type="url"
                     placeholder="https://your-n8n-instance.com/webhook/agp-events"
@@ -635,12 +563,12 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         webhook: { ...formData.webhook, endpoint: e.target.value },
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Secret Key (Optional Header)</label>
+                  <label className="block text-ink-secondary font-medium mb-1">Secret key</label>
                   <input
                     type="password"
                     placeholder="Shared secret for x-agp-secret header"
@@ -651,66 +579,51 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                         webhook: { ...formData.webhook, secret: e.target.value },
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-ink-primary font-mono text-xs focus:outline-none focus:border-accent-soft"
                   />
                 </div>
               </div>
             </Card>
           )}
 
-          {/* Backup & Storage Tab */}
           {activeTab === 'storage' && (
-            <Card title="Storage Backup & Reset" subtitle="Export or restore your full extension database">
-              <div className="space-y-6 text-xs">
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <Card title="Backup and storage" subtitle="Export or restore your complete extension database">
+              <div className="space-y-4 text-xs">
+                <div className="p-4 bg-surface-bg border border-hairline rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Full System Backup</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Download a complete JSON snapshot containing all your groups, posts, templates, queue, and settings.
+                    <h4 className="font-medium text-ink-primary">Full system backup</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Download a JSON snapshot of groups, posts, templates, queue, and settings
                     </p>
                   </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={<Download size={14} />}
-                    onClick={handleExportBackup}
-                  >
-                    Export JSON Backup
+                  <Button variant="primary" size="sm" icon={<Download size={14} strokeWidth={1.5} />} onClick={handleExportBackup}>
+                    Export backup
                   </Button>
                 </div>
 
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 bg-surface-bg border border-hairline rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h4 className="font-semibold text-white">Restore from Backup</h4>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Select an existing backup file to inspect and restore data safely.
+                    <h4 className="font-medium text-ink-primary">Restore from backup</h4>
+                    <p className="text-ink-muted text-[11px] mt-0.5">
+                      Inspect a backup file before merging or replacing local data
                     </p>
                   </div>
-                  <label className="inline-flex items-center justify-center font-medium rounded-lg text-sm px-4 py-2 gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition select-none">
-                    <Upload size={14} />
-                    <span>Import Backup</span>
-                    <input
-                      type="file"
-                      accept=".json"
-                      className="hidden"
-                      onChange={handleBackupFileSelect}
-                    />
+                  <label className="inline-flex items-center justify-center font-medium rounded-lg h-8 text-xs px-3 gap-1.5 bg-surface-raised hover:bg-surface-hover text-ink-primary border border-hairline cursor-pointer transition-colors duration-150 select-none">
+                    <Upload size={14} strokeWidth={1.5} />
+                    <span>Import backup</span>
+                    <input type="file" accept=".json" className="hidden" onChange={handleBackupFileSelect} />
                   </label>
                 </div>
 
-                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 bg-semantic-negative/10 border border-semantic-negative/25 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h4 className="font-semibold text-red-300">Reset All Extension Data</h4>
-                    <p className="text-red-400/80 text-[11px] mt-0.5">
-                      Permanently wipes all groups, posts, queue items, logs, and resets settings to defaults.
+                    <h4 className="font-medium text-semantic-negative">Reset all data</h4>
+                    <p className="text-ink-secondary text-[11px] mt-0.5">
+                      Permanently clears groups, posts, queue items, logs, and settings
                     </p>
                   </div>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => setIsResetConfirmOpen(true)}
-                  >
-                    Reset Everything
+                  <Button variant="danger" size="sm" onClick={() => setIsResetConfirmOpen(true)}>
+                    Reset everything
                   </Button>
                 </div>
               </div>
@@ -719,67 +632,56 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
         </div>
       </div>
 
-      {/* Backup Inspection & Restore Modal */}
       <Modal
         isOpen={isBackupModalOpen}
         onClose={() => setIsBackupModalOpen(false)}
-        title="Restore Backup Confirmation"
-        description="Verify the backup contents before applying changes to your browser storage."
+        title="Restore backup"
+        description="Verify the backup contents before writing to local storage"
         maxWidth="lg"
       >
         {backupPreview && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-center">
-                <div className="text-lg font-bold text-white">{backupPreview.groupCount}</div>
-                <div className="text-[10px] text-slate-400">Groups</div>
+            <div className="grid grid-cols-3 gap-3 tabular-nums">
+              <div className="p-3 bg-surface-bg border border-hairline rounded-xl text-center">
+                <div className="text-lg font-medium font-mono text-ink-primary">{backupPreview.groupCount}</div>
+                <div className="text-[11px] text-ink-muted">Groups</div>
               </div>
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-center">
-                <div className="text-lg font-bold text-white">{backupPreview.postCount}</div>
-                <div className="text-[10px] text-slate-400">Posts</div>
+              <div className="p-3 bg-surface-bg border border-hairline rounded-xl text-center">
+                <div className="text-lg font-medium font-mono text-ink-primary">{backupPreview.postCount}</div>
+                <div className="text-[11px] text-ink-muted">Posts</div>
               </div>
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-center">
-                <div className="text-lg font-bold text-white">{backupPreview.templateCount}</div>
-                <div className="text-[10px] text-slate-400">Templates</div>
+              <div className="p-3 bg-surface-bg border border-hairline rounded-xl text-center">
+                <div className="text-lg font-medium font-mono text-ink-primary">{backupPreview.templateCount}</div>
+                <div className="text-[11px] text-ink-muted">Templates</div>
               </div>
             </div>
 
-            <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 rounded-lg text-xs">
-              Choose how you want to restore:
-              <ul className="list-disc pl-5 mt-1 space-y-0.5">
-                <li><strong>Replace:</strong> Overwrite all current data with backup data.</li>
-                <li><strong>Merge:</strong> Append new items without deleting existing data.</li>
-              </ul>
+            <div className="p-3 bg-surface-bg border border-hairline text-ink-secondary rounded-xl text-xs space-y-1">
+              <div><strong className="font-medium text-ink-primary">Merge:</strong> append new items without deleting existing data</div>
+              <div><strong className="font-medium text-ink-primary">Replace:</strong> overwrite all current data with this backup</div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setIsBackupModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="outline" onClick={() => handleApplyRestore('MERGE')}>
-                Merge Data
-              </Button>
-              <Button variant="danger" onClick={() => handleApplyRestore('REPLACE')}>
-                Replace All Data
-              </Button>
+            <div className="flex justify-end gap-2 pt-3 border-t border-hairline">
+              <Button variant="secondary" size="sm" onClick={() => setIsBackupModalOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="sm" onClick={() => handleApplyRestore('MERGE')}>Merge data</Button>
+              <Button variant="danger" size="sm" onClick={() => handleApplyRestore('REPLACE')}>Replace all</Button>
             </div>
           </div>
         )}
       </Modal>
 
-      {/* Reset Confirmation Modal */}
       <ConfirmModal
         isOpen={isResetConfirmOpen}
         onClose={() => setIsResetConfirmOpen(false)}
         onConfirm={async () => {
           await onResetAllData();
           await onReloadData();
-          toast.info('All data has been reset to factory defaults.');
+          toast.info('All data reset to defaults');
           setIsResetConfirmOpen(false);
         }}
-        title="Factory Reset Warning"
-        message="Are you completely sure you want to wipe all stored data? This will erase all groups, posts, templates, queue items, and history permanently."
-        confirmLabel="Yes, Reset Everything"
+        title="Reset all extension data"
+        message="This will permanently erase all groups, posts, templates, queue items, and history."
+        confirmLabel="Reset everything"
       />
     </div>
   );

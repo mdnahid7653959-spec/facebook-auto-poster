@@ -44,11 +44,9 @@ import {
   SkipForward,
   LayoutDashboard,
   Users,
-  Link as LinkIcon,
   RefreshCw,
   Search,
   Check,
-  RotateCcw,
   ArrowLeft,
   Image as ImageIcon,
   Sparkles,
@@ -65,17 +63,24 @@ import {
   Smile,
   Eye,
   EyeOff,
-  Type,
-  Tag,
-  Minus,
-  ListOrdered,
   ListPlus,
-  Layers,
   ClipboardPaste,
-  Quote,
   FileCode2,
   Copy,
+  Bold,
+  Italic,
+  Strikethrough,
+  List,
+  ListOrdered,
+  Quote,
+  AlertTriangle,
+  ThumbsUp,
+  MessageSquare,
+  Share2,
+  Globe,
+  Video,
 } from 'lucide-react';
+import { BrandMark } from '../../components/common/BrandMark';
 import { validateFacebookGroupUrl } from '../../utils/validators';
 import { generateId, copyToClipboard } from '../../utils/helpers';
 import { aiService } from '../../services/ai/ai-service';
@@ -163,7 +168,7 @@ export const PopupApp: React.FC = () => {
   const handleDirectUpdate = async () => {
     if (isDirectUpdating) return;
     setIsDirectUpdating(true);
-    showToast('🔄 এক্সটেনশন সরাসরি লেটেস্ট ফিচারে আপডেট ও রিলোড হচ্ছে...');
+    showToast('এক্সটেনশন সরাসরি লেটেস্ট ফিচারে আপডেট ও রিলোড হচ্ছে');
 
     try {
       const latest = await fetchLatestGithubCommit();
@@ -174,7 +179,7 @@ export const PopupApp: React.FC = () => {
       // ignore
     }
 
-    showToast('✨ সকল ফিচার ও আপডেট সফলভাবে অ্যাপ্লাই সম্পন্ন!');
+    showToast('সকল ফিচার ও আপডেট সফলভাবে অ্যাপ্লাই সম্পন্ন');
     setTimeout(() => {
       reloadChromeExtension();
     }, 450);
@@ -233,7 +238,7 @@ export const PopupApp: React.FC = () => {
         return;
       }
       setCaption(applyTextStyle(caption, style));
-      showToast(`Applied ${style}!`);
+      showToast(`Applied ${style}`);
     }
   };
 
@@ -264,7 +269,7 @@ export const PopupApp: React.FC = () => {
         el.setSelectionRange(start + 2, start + 2);
       }, 0);
     }
-    showToast('𝐁 Bold (**text**)');
+    showToast('Bold (**text**)');
   };
 
   const handleApplyItalic = () => {
@@ -294,7 +299,7 @@ export const PopupApp: React.FC = () => {
         el.setSelectionRange(start + 1, start + 1);
       }, 0);
     }
-    showToast('𝘐 Italic (*text*)');
+    showToast('Italic (*text*)');
   };
 
   const handleApplyHeading = (level: 1 | 2) => {
@@ -326,7 +331,7 @@ export const PopupApp: React.FC = () => {
       const headingLine = applyHeading(currentLine, level);
       const nextCaption = caption.substring(0, lineStart) + headingLine + caption.substring(lineEnd);
       setCaption(nextCaption);
-      showToast(level === 1 ? '🏷️ Heading 1 Applied!' : '🏷️ Heading 2 Applied!');
+      showToast(level === 1 ? 'Heading 1 applied' : 'Heading 2 applied');
     }
   };
 
@@ -433,7 +438,7 @@ export const PopupApp: React.FC = () => {
     const separator = before.length === 0 || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
     const nextCaption = before + separator + contentToInsert + '\n' + after;
     setCaption(nextCaption);
-    showToast(`Inserted ${snippet.name}!`);
+    showToast(`Inserted ${snippet.name}`);
   };
 
   const handleInsertDivider = (dividerText: string) => {
@@ -450,7 +455,7 @@ export const PopupApp: React.FC = () => {
     const separatorAfter = after.startsWith('\n') ? '' : '\n';
     const nextCaption = before + separatorBefore + dividerText + separatorAfter + after;
     setCaption(nextCaption);
-    showToast('Border inserted!');
+    showToast('Border inserted');
   };
 
   const handleInsertEmojiAtCursor = (emoji: string) => {
@@ -573,7 +578,7 @@ export const PopupApp: React.FC = () => {
     }
     const beautified = autoBeautifyCaption(caption);
     setCaption(beautified);
-    showToast('✨ Caption Auto-Designed!');
+    showToast('Caption structured');
   };
 
   const handlePasteCaption = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -605,7 +610,7 @@ export const PopupApp: React.FC = () => {
           el.focus();
           el.setSelectionRange(start + styled.length, start + styled.length);
         }, 0);
-        showToast('✨ Pasted with exact design preserved!');
+        showToast('Pasted with formatting preserved');
         return;
       }
     } else if (plainText) {
@@ -619,7 +624,7 @@ export const PopupApp: React.FC = () => {
         let next = caption.substring(0, start) + deduplicatedPlain + caption.substring(end);
         next = deduplicateRepeatedCaption(next);
         setCaption(next);
-        showToast('Cleaned duplicate text from paste!');
+        showToast('Cleaned duplicate text from paste');
       }
     }
   };
@@ -713,7 +718,7 @@ export const PopupApp: React.FC = () => {
             if (chrome.runtime.lastError) {
               showToast('Error: ' + chrome.runtime.lastError.message);
             } else {
-              showToast('Auto-Join started! Opening Facebook search...');
+              showToast('Auto-Join started; opening Facebook search');
             }
           }
         );
@@ -765,7 +770,7 @@ export const PopupApp: React.FC = () => {
   useEffect(() => {
     checkJustReloaded().then(justReloaded => {
       if (justReloaded) {
-        showToast('✨ Extension reloaded & updated successfully!');
+        showToast('Extension reloaded and updated');
       }
     });
 
@@ -890,7 +895,7 @@ export const PopupApp: React.FC = () => {
         setIsDiscovering(false);
         loadData();
         if (res?.success) {
-          showToast(`Synced ${res.progress?.foundCount || groups.length} groups!`);
+          showToast(`Synced ${res.progress?.foundCount || groups.length} groups`);
         }
       });
     } else {
@@ -1000,11 +1005,11 @@ export const PopupApp: React.FC = () => {
           createdAt: Date.now(),
         });
         chrome.storage.local.set({ [key]: lists }, () => {
-          showToast(`Saved list "${name.trim()}"!`);
+          showToast(`Saved list "${name.trim()}"`);
         });
       });
     } else {
-      showToast(`Saved list "${name.trim()}"!`);
+      showToast(`Saved list "${name.trim()}"`);
     }
   };
 
@@ -1049,11 +1054,11 @@ export const PopupApp: React.FC = () => {
     setActiveTab('my-groups');
 
     if (summary.groupsToCreate.length > 0 && summary.groupsToUpdate.length > 0) {
-      showToast(`✨ ${summary.groupsToCreate.length} new group(s) added & ${summary.groupsToUpdate.length} updated!`);
+      showToast(`${summary.groupsToCreate.length} new group(s) added and ${summary.groupsToUpdate.length} updated`);
     } else if (summary.groupsToCreate.length > 0) {
-      showToast(`✨ Added ${summary.groupsToCreate.length} new group(s)!`);
+      showToast(`Added ${summary.groupsToCreate.length} new group(s)`);
     } else {
-      showToast(`✨ Updated ${summary.groupsToUpdate.length} existing group(s) with new details!`);
+      showToast(`Updated ${summary.groupsToUpdate.length} existing group(s)`);
     }
   };
 
@@ -1068,7 +1073,7 @@ export const PopupApp: React.FC = () => {
           const raw = ev.target?.result as string;
           if (raw) {
             setImages(prev => [...prev, raw]);
-            showToast(`🎬 Video added: ${file.name}`);
+            showToast(`Video added: ${file.name}`);
           }
         };
         reader.readAsDataURL(file);
@@ -1135,7 +1140,7 @@ export const PopupApp: React.FC = () => {
       });
       if (result && result.success && result.content) {
         setCaption(result.content);
-        showToast('Caption polished with AI!');
+        showToast('Caption rewritten');
       } else {
         showToast(result?.error || 'Could not polish caption');
       }
@@ -1200,7 +1205,7 @@ export const PopupApp: React.FC = () => {
       }
 
       setIsSubmittingPost(false);
-      showToast(`Started auto-posting to ${selectedIdsOrder.length} groups!`);
+      showToast(`Started auto-posting to ${selectedIdsOrder.length} groups`);
       setTimeout(() => {
         if (typeof window !== 'undefined' && window.close) {
           window.close();
@@ -1235,18 +1240,29 @@ export const PopupApp: React.FC = () => {
         const grps = await getGroups();
         const grp = grps.find(g => g.id === next.groupId);
         let nextTabId: number | null = null;
-        if (grp && typeof chrome !== 'undefined' && chrome.windows) {
+        if (grp && typeof chrome !== 'undefined') {
           await updateItemStatus(next.id, 'IN_PROGRESS');
-          const win = await chrome.windows.create({
-            url: grp.url,
-            type: 'popup',
-            width: 960,
-            height: 720,
-            top: 60,
-            left: 60,
-            focused: true,
-          });
-          nextTabId = win.tabs?.[0]?.id ?? null;
+          const isMobileUa = typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '');
+          if (!isMobileUa && chrome.windows?.create) {
+            try {
+              const win = await chrome.windows.create({
+                url: grp.url,
+                type: 'popup',
+                width: 960,
+                height: 720,
+                top: 60,
+                left: 60,
+                focused: true,
+              });
+              nextTabId = win.tabs?.[0]?.id ?? null;
+            } catch {
+              nextTabId = null;
+            }
+          }
+          if (!nextTabId && chrome.tabs?.create) {
+            const tab = await chrome.tabs.create({ url: grp.url, active: true });
+            nextTabId = tab.id ?? null;
+          }
         }
 
         const nextState: QueueState = {
@@ -1381,56 +1397,65 @@ export const PopupApp: React.FC = () => {
       })
     : null;
 
+  const isMobileViewport =
+    typeof window !== 'undefined' &&
+    ((typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '')) ||
+      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+
   return (
-    <div className="w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans select-none flex flex-col shadow-2xl relative overflow-hidden">
-      
+    <div
+      className={`${
+        isMobileViewport
+          ? 'w-full min-h-[100dvh] h-[100dvh] max-w-full'
+          : 'w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px]'
+      } bg-surface-bg text-ink-primary font-sans select-none flex flex-col relative overflow-hidden`}
+    >
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-full shadow-lg z-50 animate-fadeIn pointer-events-none whitespace-nowrap">
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 bg-surface-card border border-hairline-strong text-ink-primary text-xs font-medium px-3 py-1.5 rounded-lg shadow-panel z-50 animate-fadeIn pointer-events-none whitespace-nowrap">
           {toastMessage}
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW 1: SELECT GROUPS VIEW (Matching Reference Screenshot) */}
+      {/* VIEW 1: SELECT GROUPS VIEW */}
       {/* ========================================================================= */}
       {view === 'select-groups' && (
         <>
           {/* Header Bar */}
-          <div className="flex items-center justify-between px-4 pt-3.5 pb-2 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold text-slate-900 dark:text-white tracking-tight" title="AI Group Poster">
-                Select Groups
+          <div className="h-12 flex items-center justify-between px-4 border-b border-hairline bg-surface-deep flex-shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <BrandMark size={20} />
+              <h1 className="text-[14px] font-medium text-ink-primary truncate" title="AI Group Poster">
+                AI Group Poster
               </h1>
-              <span className="sr-only">AI Group Poster</span>
-
-              {/* Direct Update & Reload Button (Circled in user screenshot) */}
-              <button
-                onClick={handleDirectUpdate}
-                disabled={isDirectUpdating}
-                className="relative flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/90 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-60"
-                title="1-Click Direct Extension Update & Reload"
-              >
-                <RefreshCw size={11} className={isDirectUpdating || hasGithubUpdate ? 'animate-spin text-indigo-500' : 'text-indigo-500'} />
-                <span>{isDirectUpdating ? 'Updating...' : 'Update'}</span>
-                {hasGithubUpdate && !isDirectUpdating && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                )}
-              </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 flex-shrink-0">
               {queueState.isRunning && (
                 <button
+                  type="button"
                   onClick={() => setView('posting-queue')}
-                  className="text-[11px] bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold animate-pulse hover:underline"
+                  className="h-7 px-2 text-[11px] font-mono tabular-nums bg-semantic-positive/15 text-semantic-positive border border-semantic-positive/30 rounded-md hover:bg-semantic-positive/25 transition-colors duration-150"
                 >
-                  Queue Active ({activeIndex}/{queue.length})
+                  {activeIndex}/{queue.length}
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={handleDirectUpdate}
+                disabled={isDirectUpdating}
+                className="relative h-7 px-2 flex items-center gap-1 text-[11px] font-medium rounded-md border border-hairline bg-surface-raised text-ink-secondary hover:text-ink-primary transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                title="Update and reload extension"
+              >
+                <RefreshCw size={12} strokeWidth={1.5} className={isDirectUpdating ? 'animate-spin' : ''} />
+                <span>{isDirectUpdating ? 'Updating' : 'Update'}</span>
+                {hasGithubUpdate && !isDirectUpdating && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-soft" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={async () => {
@@ -1440,263 +1465,210 @@ export const PopupApp: React.FC = () => {
                   }
                   const json = exportGroupsToJson(groups, account?.name);
                   if (await copyToClipboard(json)) {
-                    showToast(`Copied ${groups.length} groups JSON!`);
+                    showToast(`Copied ${groups.length} groups JSON`);
                   }
                 }}
-                className="text-xs text-amber-500 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors"
-                title="Copy all groups JSON to paste on another device"
+                className="w-7 h-7 flex items-center justify-center rounded-md text-ink-muted hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150"
+                title="Copy all groups JSON"
+                aria-label="Copy all groups JSON"
               >
-                <FileCode2 size={13} />
-                <span>Copy JSON</span>
+                <FileCode2 size={14} strokeWidth={1.5} />
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsMobileModalOpen(true)}
-                className="text-xs text-indigo-500 hover:text-indigo-400 flex items-center gap-1 font-semibold transition-colors"
-                title="Mobile Setup Guide (ফোনে ব্যবহারের নিয়ম)"
+                className="w-7 h-7 flex items-center justify-center rounded-md text-ink-muted hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150"
+                title="Mobile setup guide"
+                aria-label="Mobile setup guide"
               >
-                <Smartphone size={13} />
-                <span>Mobile</span>
+                <Smartphone size={14} strokeWidth={1.5} />
               </button>
 
               <button
+                type="button"
                 onClick={() => openDashboard()}
-                className="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 font-semibold transition-colors"
-                title="Open Full Dashboard"
+                className="h-7 px-2 flex items-center gap-1 rounded-md text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150"
+                title="Open full dashboard"
               >
-                <LayoutDashboard size={13} />
+                <LayoutDashboard size={14} strokeWidth={1.5} />
                 <span>Dashboard</span>
               </button>
             </div>
           </div>
 
           {/* Tabs */}
-          <div className="flex border-b border-slate-200 dark:border-slate-800 px-4 bg-slate-50/50 dark:bg-slate-900/50 flex-shrink-0">
+          <div className="flex border-b border-hairline px-4 bg-surface-deep/60 flex-shrink-0">
             <button
+              type="button"
               onClick={() => setActiveTab('my-groups')}
-              className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-all ${
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
                 activeTab === 'my-groups'
-                  ? 'border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'border-accent-soft text-ink-primary'
+                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
               }`}
             >
-              <Users size={14} />
-              <span>My Groups</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+              <Users size={14} strokeWidth={1.5} />
+              <span>My groups</span>
+              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                 {groups.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('auto-join')}
-              className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-all ${
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
                 activeTab === 'auto-join'
-                  ? 'border-emerald-600 text-emerald-600 dark:border-emerald-500 dark:text-emerald-400'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'border-accent-soft text-ink-primary'
+                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
               }`}
             >
-              <Zap size={14} className={autoJoinState.status === 'JOINING' ? 'text-emerald-500 animate-bounce' : ''} />
-              <span>Auto-Join</span>
+              <Zap size={14} strokeWidth={1.5} />
+              <span>Auto-join</span>
               {autoJoinState.status === 'JOINING' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-semantic-positive" />
               )}
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('import-links')}
-              className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-all ${
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
                 activeTab === 'import-links'
-                  ? 'border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'border-accent-soft text-ink-primary'
+                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
               }`}
             >
-              <ListPlus size={14} />
-              <span>Bulk Add (10/20+)</span>
+              <ListPlus size={14} strokeWidth={1.5} />
+              <span>Bulk add</span>
             </button>
           </div>
 
           {/* Tab 1: My Groups Content */}
           {activeTab === 'my-groups' && (
-            <div className="p-4 flex-1 overflow-y-auto space-y-2.5">
-              
-              {/* Joined Groups Stat Banner */}
-              <div className="flex items-center justify-between p-2.5 bg-gradient-to-r from-blue-50/90 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-100/90 dark:border-blue-900/40 rounded-xl">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
-                    <Users size={16} />
+            <div className="p-4 flex-1 min-h-0 flex flex-col gap-3">
+              {/* Account & Selection Strip */}
+              <div className="flex items-center justify-between p-3 bg-surface-card border border-hairline rounded-xl flex-shrink-0">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-ink-primary truncate tabular-nums">
+                    {groups.length} groups{account?.name ? ` · ${account.name}` : ''}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 truncate">
-                      <span>{groups.length} Facebook Groups Added</span>
-                      {account?.name && (
-                        <span className="text-[10px] font-normal text-slate-400 truncate">({account.name})</span>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500">
-                      {lastSyncedFormatted ? `Last synced: ${lastSyncedFormatted}` : 'Ready for auto-posting'}
-                    </div>
+                  <div className="text-[11px] text-ink-muted mt-0.5">
+                    {lastSyncedFormatted ? `Synced ${lastSyncedFormatted}` : 'Ready for sequential queue'}
                   </div>
                 </div>
-                <div className="text-right flex-shrink-0 pl-2">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                <span
+                  className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-md border flex-shrink-0 ${
                     selectedCount > 0
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}>
-                    {selectedCount} Selected
-                  </span>
-                </div>
+                      ? 'bg-accent/15 text-accent-text border-accent-soft/30'
+                      : 'bg-surface-raised text-ink-muted border-hairline'
+                  }`}
+                >
+                  {selectedCount} selected
+                </span>
               </div>
 
-              {/* Blue Sync Button */}
+              {/* Sync Button */}
               <button
+                type="button"
                 onClick={isDiscovering ? handleCancelSync : handleTriggerFullSync}
-                className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 shadow-sm transition-all ${
-                  isDiscovering
-                    ? 'bg-blue-600 hover:bg-blue-700 opacity-90'
-                    : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
-                }`}
+                className="w-full h-9 px-3 rounded-lg font-medium text-xs text-white bg-accent hover:bg-accent-hover flex items-center justify-center gap-2 transition-colors duration-150 flex-shrink-0"
               >
-                <RefreshCw size={13} className={isDiscovering ? 'animate-spin' : ''} />
-                <span>{isDiscovering ? 'Syncing...' : 'Sync from Facebook'}</span>
+                <RefreshCw size={14} strokeWidth={1.5} className={isDiscovering ? 'animate-spin' : ''} />
+                <span>{isDiscovering ? 'Cancel sync' : 'Sync from Facebook'}</span>
               </button>
 
               {/* Syncing Progress Card */}
               {isDiscovering && (
-                <div className="space-y-2 animate-fadeIn">
-                  <div className="p-2.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 rounded-xl text-[11px] text-blue-900 dark:text-blue-200 leading-relaxed">
-                    Scanning your groups progressively. Keep this page open while we discover all joined groups.
+                <div className="p-3 bg-surface-card border border-hairline rounded-xl space-y-2 flex-shrink-0 animate-fadeIn">
+                  <div className="flex items-center justify-between text-xs text-ink-secondary tabular-nums">
+                    <span>Scanning joined groups ({discoveryProgress.foundCount || 0})</span>
+                    <span className="font-mono text-ink-muted">Saved {groups.length}</span>
                   </div>
-
-                  <div className="space-y-1">
-                    <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                      <div className="bg-blue-600 h-full rounded-full animate-pulse w-full" />
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
-                      <span>Scanning Facebook... Found {discoveryProgress.foundCount || 0} in this scan</span>
-                      <span>Total Saved: {groups.length}</span>
-                    </div>
-                  </div>
-
-                  <div className="text-left">
-                    <button
-                      onClick={handleCancelSync}
-                      className="text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:underline"
-                    >
-                      Cancel sync
-                    </button>
+                  <div className="w-full bg-surface-raised h-1.5 rounded-full overflow-hidden">
+                    <div className="bg-accent-soft h-full rounded-full w-2/3" />
                   </div>
                 </div>
               )}
 
-              {/* Last Synced Meta */}
-              {!isDiscovering && lastSyncedFormatted && (
-                <div className="text-center text-[10px] text-slate-400 dark:text-slate-500">
-                  Last synced: {lastSyncedFormatted}
-                </div>
-              )}
-
-              {/* Empty State */}
+              {/* Empty State or List */}
               {groups.length === 0 && !isDiscovering ? (
-                <div className="py-8 px-4 text-center space-y-2">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                    <Users size={24} />
-                  </div>
-                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    No groups synced yet
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    Click "Sync from Facebook" to start
+                <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 p-4">
+                  <Users size={24} strokeWidth={1.5} className="text-ink-muted" />
+                  <div className="text-xs font-medium text-ink-primary">No groups synced</div>
+                  <div className="text-xs text-ink-muted">
+                    Sync from Facebook or import links in Bulk add
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Search Bar */}
-                  <div className="relative">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <div className="relative flex-shrink-0">
+                    <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
                     <input
                       type="text"
-                      placeholder="Search groups by name or ID..."
+                      placeholder="Search groups"
                       value={searchTerm}
                       onChange={e => setSearchTerm(e.target.value)}
-                      className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                      className="w-full h-8 pl-8 pr-7 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                     />
                     {searchTerm && (
                       <button
+                        type="button"
                         onClick={() => setSearchTerm('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded"
-                        title="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary p-0.5 rounded"
+                        aria-label="Clear search"
                       >
-                        <X size={12} />
+                        <X size={12} strokeWidth={1.5} />
                       </button>
                     )}
                   </div>
 
-                  {/* Filter Info & One-Click Selection for Search Results */}
                   {searchTerm.trim() && (
-                    <div className="flex items-center justify-between px-2.5 py-1.5 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 rounded-lg text-[11px] animate-fadeIn">
-                      <span className="text-blue-700 dark:text-blue-300 font-medium truncate">
-                        Found <strong>{filteredGroups.length}</strong> matching groups
+                    <div className="flex items-center justify-between px-2.5 py-1.5 bg-surface-card border border-hairline rounded-lg text-xs flex-shrink-0">
+                      <span className="text-ink-secondary tabular-nums">
+                        {filteredGroups.length} matches
                       </span>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => handleSelectBatch(filteredGroups.length, false)}
-                          className="px-1.5 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] transition-colors"
-                          title="Select all matching groups"
+                          className="px-2 py-0.5 bg-accent text-white rounded text-[11px] font-medium"
                         >
-                          Select All ({filteredGroups.length})
+                          Select all
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleSelectBatch(filteredGroups.length, true)}
-                          className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded font-bold text-[10px] transition-colors"
-                          title="Add matching groups to current selection"
+                          className="px-2 py-0.5 bg-surface-raised border border-hairline text-ink-secondary rounded text-[11px] font-medium"
                         >
-                          + Add All
+                          + Add
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Controls Row: Quick Batch & Custom Count Selection */}
-                  <div className="space-y-1.5 pt-0.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <div className="flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400">
-                        <button onClick={handleSelectAll} className="hover:underline font-bold" title="Select all groups">
-                          All
-                        </button>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <button onClick={() => handleSelectBatch(5)} className="hover:underline" title="Select first 5 groups">
-                          5
-                        </button>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <button onClick={() => handleSelectBatch(10)} className="hover:underline" title="Select first 10 groups">
-                          10
-                        </button>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <button onClick={() => handleSelectBatch(20)} className="hover:underline" title="Select first 20 groups">
-                          20
-                        </button>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <button onClick={() => handleSelectBatch(50)} className="hover:underline" title="Select first 50 groups">
-                          50
-                        </button>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <button onClick={handleClearAll} className="hover:underline text-rose-500 dark:text-rose-400 font-medium">
-                          Clear
-                        </button>
+                  {/* Quick Batch & Custom Selection */}
+                  <div className="space-y-2 flex-shrink-0">
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2 font-medium text-accent-text">
+                        <button type="button" onClick={handleSelectAll} className="hover:underline">All</button>
+                        <button type="button" onClick={() => handleSelectBatch(5)} className="hover:underline tabular-nums">5</button>
+                        <button type="button" onClick={() => handleSelectBatch(10)} className="hover:underline tabular-nums">10</button>
+                        <button type="button" onClick={() => handleSelectBatch(20)} className="hover:underline tabular-nums">20</button>
+                        <button type="button" onClick={() => handleSelectBatch(50)} className="hover:underline tabular-nums">50</button>
+                        <button type="button" onClick={handleClearAll} className="hover:underline text-semantic-negative">Clear</button>
                       </div>
 
-                      <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px]">
-                        Selected {selectedCount}/{filteredGroups.length !== groups.length ? `${filteredGroups.length} (${groups.length} total)` : groups.length}
+                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                        {selectedCount}/{filteredGroups.length}
                       </span>
                     </div>
 
-                    {/* Custom Number Selection Box */}
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200/70 dark:border-slate-700/50 text-[11px]">
-                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
-                        <span>Select any:</span>
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-surface-card rounded-lg border border-hairline text-xs">
+                      <div className="flex items-center gap-1.5 text-ink-secondary">
+                        <span>Count:</span>
                         <input
                           type="number"
                           min="1"
@@ -1709,32 +1681,30 @@ export const PopupApp: React.FC = () => {
                               if (!isNaN(count)) handleSelectBatch(count, false);
                             }
                           }}
-                          placeholder="Qty"
-                          className="w-14 px-1.5 py-0.5 text-center font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-xs focus:outline-none focus:border-blue-500"
+                          className="w-12 h-6 px-1.5 text-center font-mono text-ink-primary bg-surface-bg border border-hairline rounded text-xs focus:outline-none focus:border-accent-soft tabular-nums"
                         />
-                        <span className="text-slate-400 text-[10px]">groups</span>
                       </div>
 
                       <div className="flex items-center gap-1">
                         <button
+                          type="button"
                           onClick={() => {
                             const count = parseInt(customBatchCount, 10);
                             if (!isNaN(count)) handleSelectBatch(count, false);
-                            else showToast('Please enter a number');
+                            else showToast('Enter a number');
                           }}
-                          className="px-2 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] shadow-xs transition-colors"
-                          title="Select first N groups from current list"
+                          className="h-6 px-2 bg-accent hover:bg-accent-hover text-white rounded text-[11px] font-medium"
                         >
                           Select
                         </button>
                         <button
+                          type="button"
                           onClick={() => {
                             const count = parseInt(customBatchCount, 10);
                             if (!isNaN(count)) handleSelectBatch(count, true);
-                            else showToast('Please enter a number');
+                            else showToast('Enter a number');
                           }}
-                          className="px-2 py-0.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded font-bold text-[10px] transition-colors"
-                          title="Add first N groups to current selection"
+                          className="h-6 px-2 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary rounded text-[11px] font-medium"
                         >
                           + Add
                         </button>
@@ -1742,12 +1712,7 @@ export const PopupApp: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Helper text */}
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 italic">
-                    Selection order becomes posting order.
-                  </div>
-
-                  {/* Group List */}
+                  {/* Scrollable Group List */}
                   <div
                     onScroll={e => {
                       const el = e.currentTarget;
@@ -1755,10 +1720,10 @@ export const PopupApp: React.FC = () => {
                         setVisibleGroupsLimit(prev => Math.min(prev + 60, filteredGroups.length));
                       }
                     }}
-                    className="max-h-[170px] overflow-y-auto space-y-1 pr-1 divide-y divide-slate-100 dark:divide-slate-800/60"
+                    className="flex-1 min-h-0 overflow-y-auto border border-hairline rounded-xl bg-surface-card divide-y divide-hairline"
                   >
                     {filteredGroups.length === 0 ? (
-                      <div className="py-4 text-center text-xs text-slate-400">
+                      <div className="py-6 text-center text-xs text-ink-muted">
                         No groups match "{searchTerm}"
                       </div>
                     ) : (
@@ -1771,70 +1736,64 @@ export const PopupApp: React.FC = () => {
                             <div
                               key={group.id}
                               onClick={() => handleToggleGroup(group)}
-                              className={`group/row flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors ${
-                                isSelected
-                                  ? 'bg-blue-50/70 dark:bg-blue-950/40'
-                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                              className={`group/row flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors duration-150 ${
+                                isSelected ? 'bg-accent/10' : 'hover:bg-surface-raised'
                               }`}
                             >
-                              {/* Checkbox */}
                               <div
-                                className={`w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0 transition-colors ${
+                                className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-colors duration-150 ${
                                   isSelected
-                                    ? 'bg-blue-600 border-blue-600 text-white'
-                                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                                    ? 'bg-accent border-accent text-white'
+                                    : 'border-hairline-strong bg-surface-bg'
                                 }`}
                               >
-                                {isSelected && <Check size={10} strokeWidth={3} />}
+                                {isSelected && <Check size={10} strokeWidth={2.5} />}
                               </div>
 
-                              {/* Group Avatar */}
                               {group.imageUrl ? (
                                 <img
                                   src={group.imageUrl}
                                   alt={group.name}
-                                  className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0 bg-slate-100"
+                                  className="w-7 h-7 rounded-md object-cover border border-hairline flex-shrink-0 bg-surface-bg"
                                   onError={e => {
                                     (e.currentTarget as HTMLElement).style.display = 'none';
                                   }}
                                 />
                               ) : (
-                                <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-[10px] flex-shrink-0">
+                                <div className="w-7 h-7 rounded-md bg-surface-raised border border-hairline flex items-center justify-center font-medium text-ink-secondary text-[11px] flex-shrink-0">
                                   {group.name ? group.name.charAt(0).toUpperCase() : 'G'}
                                 </div>
                               )}
 
-                              {/* Group Name & Verified Badge */}
                               <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                                <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate" title={group.name}>
+                                <div className="text-xs text-ink-primary truncate" title={group.name}>
                                   {group.name}
                                 </div>
                                 {group.verified && (
-                                  <CheckCircle2 size={12} className="text-emerald-500 flex-shrink-0" />
+                                  <CheckCircle2 size={12} strokeWidth={1.5} className="text-semantic-positive flex-shrink-0" />
                                 )}
                               </div>
 
-                              {/* Selection Order badge */}
                               {isSelected && (
-                                <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-950 px-1 py-0.2 rounded-full flex-shrink-0">
-                                  #{orderIndex}
+                                <span className="font-mono text-[11px] text-accent-text tabular-nums flex-shrink-0">
+                                  {String(orderIndex).padStart(2, '0')}
                                 </span>
                               )}
 
-                              {/* Remove button */}
                               <button
+                                type="button"
                                 onClick={(e) => handleDeleteGroup(e, group.id)}
-                                className="opacity-0 group-hover/row:opacity-100 hover:text-rose-500 text-slate-400 p-0.5 rounded transition-opacity flex-shrink-0"
-                                title="Remove from list"
+                                className="opacity-0 group-hover/row:opacity-100 hover:text-semantic-negative text-ink-muted p-0.5 rounded transition-opacity duration-150 flex-shrink-0"
+                                title="Remove"
                               >
-                                <Trash2 size={12} />
+                                <Trash2 size={12} strokeWidth={1.5} />
                               </button>
                             </div>
                           );
                         })}
                         {visibleGroupsLimit < filteredGroups.length && (
-                          <div className="py-1 text-center text-[10px] text-slate-400 font-medium">
-                            Showing {visibleGroupsLimit} of {filteredGroups.length} groups (scroll to load more)
+                          <div className="py-2 text-center text-[11px] text-ink-muted tabular-nums">
+                            Showing {visibleGroupsLimit} of {filteredGroups.length}
                           </div>
                         )}
                       </>
@@ -1847,61 +1806,56 @@ export const PopupApp: React.FC = () => {
 
           {/* Tab 2: Auto-Join Groups Content */}
           {activeTab === 'auto-join' && (
-            <div className="p-4 flex-1 overflow-y-auto space-y-3">
-              {/* Header Info */}
-              <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl space-y-1">
-                <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
-                  <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] shadow-sm">
-                    ⚡
-                  </div>
-                  <span>Facebook Search & Auto-Joiner</span>
+            <div className="p-4 flex-1 min-h-0 overflow-y-auto space-y-3">
+              <div className="p-3 bg-surface-card border border-hairline rounded-xl space-y-1">
+                <div className="flex items-center gap-2 text-ink-primary font-medium text-xs">
+                  <Zap size={14} strokeWidth={1.5} className="text-accent-text" />
+                  <span>Facebook search auto-joiner</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  ফেসবুক গ্রুপ সার্চ লিংক দিন — সরাসরি চোখের সামনে প্রতিটা গ্রুপে জয়েন করবে ও লিস্টে সেভ করবে যাতে পরবর্তীতে পোস্ট করতে পারেন।
+                <p className="text-xs text-ink-secondary leading-5">
+                  ফেসবুক গ্রুপ সার্চ লিংক বা কিওয়ার্ড দিন — প্রতিটি গ্রুপে জয়েন করে লিস্টে সেভ করবে।
                 </p>
               </div>
 
-              {/* Search URL / Keyword Input */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span>Facebook Group Search Link or Keyword</span>
+                <label className="text-xs font-medium text-ink-secondary flex items-center justify-between">
+                  <span>Search link or keyword</span>
                   {autoJoinUrl && (
                     <button
                       type="button"
                       onClick={() => setAutoJoinUrl('')}
-                      className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="text-xs text-ink-muted hover:text-ink-primary"
                     >
                       Clear
                     </button>
                   )}
                 </label>
                 <div className="relative">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
                   <input
                     type="text"
                     value={autoJoinUrl}
                     onChange={e => setAutoJoinUrl(e.target.value)}
-                    placeholder="https://www.facebook.com/search/groups/?q=shoes or keyword"
-                    className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500 font-mono"
+                    placeholder="https://www.facebook.com/search/groups/?q=shoes"
+                    className="w-full h-9 pl-9 pr-3 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft font-mono"
                   />
                 </div>
               </div>
 
-              {/* Quick Search Chips */}
-              <div className="space-y-1">
-                <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Quick Suggestions:</div>
+              <div className="space-y-1.5">
+                <div className="text-xs text-ink-muted">Suggestions</div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { label: 'Buy & Sell', q: 'buy and sell' },
                     { label: 'Marketplace', q: 'marketplace dhaka' },
-                    { label: 'Fashion / Clothes', q: 'clothing wholesale' },
-                    { label: 'Business / Freelance', q: 'freelancers bangladesh' },
+                    { label: 'Clothing', q: 'clothing wholesale' },
+                    { label: 'Freelance', q: 'freelancers bangladesh' },
                   ].map(chip => (
                     <button
                       key={chip.label}
                       type="button"
                       onClick={() => setAutoJoinUrl(`https://www.facebook.com/search/groups/?q=${encodeURIComponent(chip.q)}`)}
-                      className="text-[10px] font-medium bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 px-2 py-1 rounded-md transition-colors border border-slate-200 dark:border-slate-700"
+                      className="h-7 text-xs bg-surface-card hover:bg-surface-raised text-ink-secondary hover:text-ink-primary px-2.5 rounded-md transition-colors duration-150 border border-hairline"
                     >
                       {chip.label}
                     </button>
@@ -1909,262 +1863,257 @@ export const PopupApp: React.FC = () => {
                 </div>
               </div>
 
-              {/* Settings Configuration Card */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl space-y-2.5 text-xs">
-                {/* Delay & Max Groups Row */}
+              <div className="p-3 bg-surface-card border border-hairline rounded-xl space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                      Safe Delay Between Joins
+                    <label className="text-xs font-medium text-ink-secondary block mb-1">
+                      Delay
                     </label>
                     <select
                       value={autoJoinDelaySec}
                       onChange={e => setAutoJoinDelaySec(Number(e.target.value))}
-                      className="w-full p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-medium"
+                      className="w-full h-8 px-2 bg-surface-bg border border-hairline rounded-lg text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
                     >
-                      <option value={0}>⚡ 0s (Zero Wait / সাথে সাথে)</option>
-                      <option value={1}>🚀 1s (Fast)</option>
-                      <option value={2}>⚡ 2s (Safe)</option>
-                      <option value={4}>🛡️ 4s (Normal)</option>
-                      <option value={6}>🔒 6s (Strict)</option>
+                      <option value={0}>0s (Immediate)</option>
+                      <option value={1}>1s (Fast)</option>
+                      <option value={2}>2s (Balanced)</option>
+                      <option value={4}>4s (Normal)</option>
+                      <option value={6}>6s (Cautious)</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                      Max Groups Limit
+                    <label className="text-xs font-medium text-ink-secondary block mb-1">
+                      Max groups
                     </label>
                     <select
                       value={autoJoinMaxGroups}
                       onChange={e => setAutoJoinMaxGroups(Number(e.target.value))}
-                      className="w-full p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                      className="w-full h-8 px-2 bg-surface-bg border border-hairline rounded-lg text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
                     >
-                      <option value={0}>All Available (No Limit)</option>
-                      <option value={10}>10 Groups</option>
-                      <option value={20}>20 Groups</option>
-                      <option value={50}>50 Groups</option>
+                      <option value={0}>All available</option>
+                      <option value={10}>10 groups</option>
+                      <option value={20}>20 groups</option>
+                      <option value={50}>50 groups</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Auto-answer questions & agree to rules */}
-                <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 text-[11px] pt-1">
+                <label className="flex items-center gap-2 cursor-pointer text-ink-secondary text-xs">
                   <input
                     type="checkbox"
                     checked={autoJoinQuestions}
                     onChange={e => setAutoJoinQuestions(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-300 dark:border-slate-600 focus:ring-0"
+                    className="w-4 h-4 rounded text-accent border-hairline-strong bg-surface-bg focus:ring-0"
                   />
-                  <span>Auto-agree to group rules & answer questions</span>
+                  <span>Auto-agree to group rules and questions</span>
                 </label>
               </div>
 
-              {/* Live Status HUD Card (if Auto-Join is active) */}
               {(autoJoinState.status === 'JOINING' || autoJoinState.status === 'SEARCHING' || autoJoinState.status === 'PAUSED') && (
-                <div className="p-3 bg-slate-900 text-white rounded-xl space-y-2 border border-emerald-500/30 shadow-md">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="flex items-center gap-1.5 text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                      Auto-Join Active ({autoJoinState.status})
+                <div className="p-3 bg-surface-card text-ink-primary rounded-xl space-y-2.5 border border-hairline">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <span className="flex items-center gap-2 text-semantic-positive">
+                      <span className="w-2 h-2 rounded-full bg-semantic-positive" />
+                      <span>Auto-join ({autoJoinState.status.toLowerCase()})</span>
                     </span>
                     <button
                       type="button"
                       onClick={focusFacebookTab}
-                      className="text-[10px] text-blue-400 hover:text-blue-300 underline font-semibold flex items-center gap-1"
+                      className="text-xs text-accent-text hover:underline flex items-center gap-1"
                     >
-                      <span>View Tab</span>
-                      <ExternalLink size={10} />
+                      <span>View tab</span>
+                      <ExternalLink size={11} strokeWidth={1.5} />
                     </button>
                   </div>
 
-                  {/* 4-Stat Grid */}
-                  <div className="grid grid-cols-4 gap-1 text-center py-1 bg-slate-800/80 rounded-lg border border-slate-700/50">
+                  <div className="grid grid-cols-4 gap-2 text-center py-2 bg-surface-bg rounded-lg border border-hairline tabular-nums">
                     <div>
-                      <div className="text-sm font-black text-blue-400">{autoJoinState.totalFound}</div>
-                      <div className="text-[9px] text-slate-400 font-semibold uppercase">Found</div>
+                      <div className="text-sm font-medium font-mono text-ink-primary">{autoJoinState.totalFound}</div>
+                      <div className="text-[11px] text-ink-muted">Found</div>
                     </div>
                     <div>
-                      <div className="text-sm font-black text-emerald-400">{autoJoinState.joinedCount}</div>
-                      <div className="text-[9px] text-slate-400 font-semibold uppercase">Joined</div>
+                      <div className="text-sm font-medium font-mono text-semantic-positive">{autoJoinState.joinedCount}</div>
+                      <div className="text-[11px] text-ink-muted">Joined</div>
                     </div>
                     <div>
-                      <div className="text-sm font-black text-amber-400">{autoJoinState.requestedCount}</div>
-                      <div className="text-[9px] text-slate-400 font-semibold uppercase">Pending</div>
+                      <div className="text-sm font-medium font-mono text-semantic-warning">{autoJoinState.requestedCount}</div>
+                      <div className="text-[11px] text-ink-muted">Pending</div>
                     </div>
                     <div>
-                      <div className="text-sm font-black text-purple-400">{autoJoinState.alreadyJoinedCount}</div>
-                      <div className="text-[9px] text-slate-400 font-semibold uppercase">Member</div>
+                      <div className="text-sm font-medium font-mono text-accent-text">{autoJoinState.alreadyJoinedCount}</div>
+                      <div className="text-[11px] text-ink-muted">Member</div>
                     </div>
                   </div>
 
-                  <div className="text-[11px] text-slate-300 truncate">
-                    {autoJoinState.message || 'Processing groups...'}
+                  <div className="text-xs text-ink-secondary truncate">
+                    {autoJoinState.message || 'Processing groups'}
                   </div>
 
-                  {/* Pause / Resume / Stop Buttons */}
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2">
                     {autoJoinState.status === 'PAUSED' ? (
                       <button
                         type="button"
                         onClick={handleResumeAutoJoin}
-                        className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
+                        className="flex-1 h-8 bg-accent hover:bg-accent-hover text-white font-medium text-xs rounded-lg flex items-center justify-center gap-1.5"
                       >
-                        <Play size={12} />
+                        <Play size={12} strokeWidth={1.5} />
                         <span>Resume</span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={handlePauseAutoJoin}
-                        className="flex-1 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
+                        className="flex-1 h-8 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium text-xs rounded-lg flex items-center justify-center gap-1.5"
                       >
-                        <Pause size={12} />
+                        <Pause size={12} strokeWidth={1.5} />
                         <span>Pause</span>
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={handleStopAutoJoin}
-                      className="py-1.5 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
+                      className="h-8 px-3 bg-semantic-negative/15 hover:bg-semantic-negative/25 border border-semantic-negative/30 text-semantic-negative font-medium text-xs rounded-lg flex items-center justify-center gap-1.5"
                     >
-                      <StopCircle size={12} />
+                      <StopCircle size={12} strokeWidth={1.5} />
                       <span>Stop</span>
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Main Action Button */}
               <button
                 type="button"
                 onClick={handleStartAutoJoin}
                 disabled={isStartingAutoJoin}
-                className="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full h-9 px-4 bg-accent hover:bg-accent-hover text-white font-medium text-xs rounded-lg transition-colors duration-150 flex items-center justify-center gap-2 disabled:opacity-45"
               >
-                <Zap size={14} className={isStartingAutoJoin ? 'animate-spin' : ''} />
+                <Zap size={14} strokeWidth={1.5} />
                 <span>
                   {isStartingAutoJoin
-                    ? 'Launching Auto-Joiner...'
+                    ? 'Launching auto-joiner'
                     : autoJoinState.status === 'JOINING'
-                    ? 'Restart Auto-Join on Search Link'
-                    : 'Start Auto-Joining in Facebook (ফেসবুকে অটো জয়েন করুন)'}
+                    ? 'Restart auto-join'
+                    : 'Start auto-joining in Facebook'}
                 </span>
               </button>
 
-              {/* Jump to My Groups */}
-              <div className="pt-1 text-center">
+              <div className="text-center">
                 <button
                   type="button"
                   onClick={() => setActiveTab('my-groups')}
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                  className="text-xs text-accent-text hover:underline font-medium tabular-nums"
                 >
-                  Go to My Groups to select & post ({groups.length} groups saved) →
+                  View saved groups ({groups.length})
                 </button>
               </div>
             </div>
           )}
 
-          {/* Tab 3: Bulk Add (10/20+) Content */}
+          {/* Tab 3: Bulk Add Content */}
           {activeTab === 'import-links' && (
-            <div className="p-4 flex-1 overflow-y-auto space-y-2.5">
-              {/* Presets Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1">
+            <div className="p-4 flex-1 min-h-0 overflow-y-auto space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setImportText(SAMPLE_10_GROUPS_TEXT)}
-                    className="px-2 py-0.5 text-[11px] font-semibold rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 transition-all active:scale-95"
+                    className="h-7 px-2 text-xs font-medium rounded-md bg-surface-card hover:bg-surface-raised text-ink-primary border border-hairline"
                   >
-                    +10 Groups
+                    +10 sample
                   </button>
                   <button
                     type="button"
                     onClick={() => setImportText(SAMPLE_20_GROUPS_TEXT)}
-                    className="px-2 py-0.5 text-[11px] font-semibold rounded bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 transition-all active:scale-95"
+                    className="h-7 px-2 text-xs font-medium rounded-md bg-surface-card hover:bg-surface-raised text-ink-primary border border-hairline"
                   >
-                    +20 Groups
+                    +20 sample
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      const text = await navigator.clipboard.readText();
-                      if (text?.trim()) {
-                        setImportText(prev => (prev.trim() ? prev + '\n' + text.trim() : text.trim()));
-                        showToast('Pasted from clipboard!');
-                      }
-                    } catch {
-                      showToast('Could not access clipboard');
-                    }
-                  }}
-                  className="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 transition-all flex items-center gap-1"
-                >
-                  <ClipboardPaste size={11} />
-                  <span>Paste</span>
-                </button>
-
-                {groups.length > 0 && (
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={async () => {
-                      const json = exportGroupsToJson(groups, account?.name);
-                      if (await copyToClipboard(json)) {
-                        showToast(`Copied ${groups.length} groups JSON!`);
+                      try {
+                        const text = await navigator.clipboard.readText();
+                        if (text?.trim()) {
+                          setImportText(prev => (prev.trim() ? prev + '\n' + text.trim() : text.trim()));
+                          showToast('Pasted from clipboard');
+                        }
+                      } catch {
+                        showToast('Could not access clipboard');
                       }
                     }}
-                    className="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 transition-all flex items-center gap-1 active:scale-95"
-                    title="Copy current groups as JSON for other devices"
+                    className="h-7 px-2 text-xs font-medium rounded-md bg-surface-card hover:bg-surface-raised text-ink-secondary hover:text-ink-primary border border-hairline flex items-center gap-1"
                   >
-                    <Copy size={11} />
-                    <span>Copy JSON</span>
+                    <ClipboardPaste size={12} strokeWidth={1.5} />
+                    <span>Paste</span>
                   </button>
-                )}
+
+                  {groups.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const json = exportGroupsToJson(groups, account?.name);
+                        if (await copyToClipboard(json)) {
+                          showToast(`Copied ${groups.length} groups JSON`);
+                        }
+                      }}
+                      className="h-7 px-2 text-xs font-medium rounded-md bg-surface-card hover:bg-surface-raised text-ink-secondary hover:text-ink-primary border border-hairline flex items-center gap-1"
+                    >
+                      <Copy size={12} strokeWidth={1.5} />
+                      <span>Copy JSON</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <textarea
-                rows={6}
+                rows={7}
                 value={importText}
                 onChange={e => setImportText(e.target.value)}
-                placeholder="Paste Facebook group links, or paste JSON code from another device:&#10;https://www.facebook.com/groups/dhakasell/&#10;or [ { &quot;name&quot;: &quot;...&quot;, &quot;url&quot;: &quot;...&quot; } ]"
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 font-mono resize-none leading-relaxed"
+                placeholder="Paste Facebook group links or JSON export"
+                className="w-full p-3 bg-surface-card border border-hairline rounded-xl text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft font-mono resize-none leading-relaxed"
               />
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 flex-shrink-0">Category:</span>
+                <span className="text-xs text-ink-secondary flex-shrink-0">Category:</span>
                 <input
                   type="text"
                   value={importCategory}
                   onChange={e => setImportCategory(e.target.value)}
                   placeholder="Category"
-                  className="flex-1 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500"
+                  className="flex-1 h-8 px-2.5 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
                 />
               </div>
 
               <button
+                type="button"
                 onClick={handleImportLinks}
                 disabled={!importText.trim()}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5"
+                className="w-full h-9 bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-xs font-medium rounded-lg transition-colors duration-150 flex items-center justify-center gap-1.5"
               >
-                <ListPlus size={14} />
-                <span>Bulk Import Groups</span>
+                <ListPlus size={14} strokeWidth={1.5} />
+                <span>Import groups</span>
               </button>
             </div>
           )}
 
-          {/* Footer Actions: Confirm Transitions into Composer */}
-          <div className="flex items-center gap-2.5 p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex-shrink-0">
+          {/* Footer Actions */}
+          <div className="flex items-center gap-2 px-4 py-3 border-t border-hairline bg-surface-deep flex-shrink-0">
             <button
+              type="button"
               onClick={handleSaveAsList}
-              className="flex-1 py-2 px-3 bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition-colors"
+              className="flex-1 h-9 px-3 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium text-xs rounded-lg transition-colors duration-150"
             >
-              Save as List
+              Save as list
             </button>
 
             <button
+              type="button"
               onClick={handleConfirm}
-              className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-colors shadow-sm active:scale-[0.99]"
+              className="flex-1 h-9 px-3 bg-accent hover:bg-accent-hover text-white font-medium text-xs rounded-lg transition-colors duration-150 tabular-nums"
             >
               Confirm ({selectedCount})
             </button>
@@ -2173,155 +2122,75 @@ export const PopupApp: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW 2: IN-POPUP POST COMPOSER (Caption, Media & Submit Post) */}
+      {/* VIEW 2: IN-POPUP POST COMPOSER */}
       {/* ========================================================================= */}
       {view === 'compose' && (
         <div className="flex flex-col h-full overflow-hidden animate-fadeIn">
-          
-          {/* Header with Back Button */}
-          <div className="flex items-center justify-between px-4 pt-3.5 pb-2 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+          {/* Header */}
+          <div className="h-12 flex items-center justify-between px-4 border-b border-hairline bg-surface-deep flex-shrink-0">
             <button
+              type="button"
               onClick={() => setView('select-groups')}
-              className="text-xs text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 font-semibold transition-colors"
+              className="text-xs text-ink-secondary hover:text-ink-primary flex items-center gap-1 font-medium transition-colors duration-150"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={14} strokeWidth={1.5} />
               <span>Groups</span>
             </button>
 
-            <div className="text-center">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                Compose Post
-              </h2>
-            </div>
+            <h2 className="text-[14px] font-medium text-ink-primary">
+              Compose post
+            </h2>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={handleDirectUpdate}
-                disabled={isDirectUpdating}
-                className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-all cursor-pointer disabled:opacity-60"
-                title="1-Click Direct Extension Update & Reload"
-              >
-                <RefreshCw size={10} className={isDirectUpdating || hasGithubUpdate ? 'animate-spin text-indigo-500' : ''} />
-                <span>{isDirectUpdating ? 'Updating...' : 'Update'}</span>
-              </button>
-              <span className="text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full">
-                {selectedCount} Target
-              </span>
-            </div>
+            <span className="font-mono text-[11px] font-medium bg-accent/15 text-accent-text border border-accent-soft/30 px-2 py-0.5 rounded-md tabular-nums">
+              {selectedCount} target
+            </span>
           </div>
 
-          {/* Composer Form Body */}
+          {/* Composer Body */}
           <div className="p-4 flex-1 overflow-y-auto space-y-3">
-            
-            {/* Target Groups Order Summary */}
-            <div className="p-2 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 rounded-xl text-[11px] text-blue-900 dark:text-blue-300 flex items-center justify-between">
-              <span className="font-semibold">
-                Posting sequentially to {selectedCount} groups
-              </span>
+            {/* Target Order Summary */}
+            <div className="px-3 py-2 bg-surface-card border border-hairline rounded-lg text-xs text-ink-secondary flex items-center justify-between">
+              <span className="tabular-nums">Posting sequentially to {selectedCount} groups</span>
               <button
+                type="button"
                 onClick={() => setView('select-groups')}
-                className="text-blue-600 dark:text-blue-400 hover:underline font-bold text-[10px]"
+                className="text-accent-text hover:underline font-medium"
               >
-                Edit Order
+                Edit
               </button>
             </div>
 
-            {/* Caption Text Area */}
+            {/* Caption Editor */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <label className="font-bold text-slate-800 dark:text-slate-200">
-                  Post Caption / Description *
-                </label>
-                <div className="flex items-center gap-2">
+                <label className="font-medium text-ink-primary">Caption *</label>
+                <div className="flex items-center gap-3">
                   <button
+                    type="button"
                     onClick={handleAiPolish}
                     disabled={isPolishingAi}
-                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 font-semibold"
+                    className="text-xs text-accent-text hover:underline flex items-center gap-1 font-medium"
                   >
-                    <Sparkles size={11} className={isPolishingAi ? 'animate-spin' : ''} />
-                    <span>{isPolishingAi ? 'Polishing...' : 'AI Polish'}</span>
+                    <Sparkles size={12} strokeWidth={1.5} className={isPolishingAi ? 'animate-spin' : ''} />
+                    <span>{isPolishingAi ? 'Polishing...' : 'AI polish'}</span>
                   </button>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                     {caption.length} chars
                   </span>
                 </div>
               </div>
 
-              {/* Design Toolbar */}
-              <div className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-xl text-[11px] space-y-1.5">
-                {/* Row 1: Facebook Text Formatting Tools */}
+              {/* Formatting Toolbar */}
+              <div className="p-1.5 bg-surface-card border border-hairline rounded-t-xl text-xs space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleApplyHeading(1)}
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-800 dark:text-slate-100 text-xs"
-                    title="Heading 1 (বড় শিরোনাম - H1)"
-                  >
-                    H1
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleApplyHeading(2)}
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-800 dark:text-slate-100 text-xs"
-                    title="Heading 2 (মাঝারি শিরোনাম - H2)"
-                  >
-                    H2
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleApplyBold}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-800 dark:text-slate-100"
-                    title="Bold font (**text** - Works for Bengali, English, Emojis)"
-                  >
-                    <span className="font-bold">𝐁</span> Bold
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleApplyItalic}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-800 dark:text-slate-100"
-                    title="Italic font (*text*)"
-                  >
-                    <span className="italic font-serif">𝘐</span> Italic
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleApplyStyle('strikethrough')}
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-mono font-bold text-slate-700 dark:text-slate-200 line-through"
-                    title="Strikethrough / কাটা দাগ (মূল্য ছাড়ে: ̶২̶,̶৫̶০̶০̶ ৳)"
-                  >
-                    S
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleApplyBullets}
-                    className="px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-700 dark:text-slate-200 flex items-center gap-0.5"
-                    title="Bullet list (বুলেট পয়েন্ট)"
-                  >
-                    <span className="text-blue-500">•</span> Bullets
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleApplyNumbers}
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-700 dark:text-slate-200"
-                    title="Numbered list (১, ২, ৩ নাম্বারিং)"
-                  >
-                    1. List
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleApplyQuote}
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded font-bold text-slate-700 dark:text-slate-200"
-                    title="Blockquote (কোটেশন বক্স)"
-                  >
-                    ❞ Quote
-                  </button>
+                  <button type="button" onClick={() => handleApplyHeading(1)} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded font-medium text-ink-primary text-[11px]">H1</button>
+                  <button type="button" onClick={() => handleApplyHeading(2)} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded font-medium text-ink-primary text-[11px]">H2</button>
+                  <button type="button" onClick={handleApplyBold} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Bold"><Bold size={11} strokeWidth={1.75} /></button>
+                  <button type="button" onClick={handleApplyItalic} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Italic"><Italic size={11} strokeWidth={1.75} /></button>
+                  <button type="button" onClick={() => handleApplyStyle('strikethrough')} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Strikethrough"><Strikethrough size={11} strokeWidth={1.75} /></button>
+                  <button type="button" onClick={handleApplyBullets} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Bullets"><List size={11} strokeWidth={1.75} /></button>
+                  <button type="button" onClick={handleApplyNumbers} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Numbered list"><ListOrdered size={11} strokeWidth={1.75} /></button>
+                  <button type="button" onClick={handleApplyQuote} className="h-6 px-1.5 bg-surface-bg border border-hairline hover:border-hairline-strong rounded text-ink-primary flex items-center" title="Quote"><Quote size={11} strokeWidth={1.75} /></button>
 
                   <select
                     onChange={(e) => {
@@ -2331,44 +2200,35 @@ export const PopupApp: React.FC = () => {
                       }
                     }}
                     defaultValue=""
-                    className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[11px] text-slate-700 dark:text-slate-300 font-medium"
-                    title="More Unicode Font Styles"
+                    className="h-6 px-1.5 bg-surface-bg border border-hairline rounded text-[11px] text-ink-secondary focus:outline-none"
                   >
-                    <option value="" disabled>🔤 Style</option>
-                    <option value="sans-bold">𝘀𝗮𝗹𝗲 (Sans Bold)</option>
-                    <option value="sans-italic">𝘴𝘢𝘭𝘦 (Sans Italic)</option>
-                    <option value="sans-bold-italic">𝙨𝙖𝙡𝙚 (Bold Italic)</option>
-                    <option value="serif-bold">𝐬𝐚ｌｅ (Serif Bold)</option>
-                    <option value="serif-italic">𝑠𝑎𝑙𝑒 (Serif Italic)</option>
-                    <option value="script">𝓈𝒶𝓁ℯ (Cursive Script)</option>
-                    <option value="bold-script">𝓼𝓪𝓵𝓮 (Bold Script)</option>
-                    <option value="fraktur">𝔰𝔞𝔩𝔢 (Gothic Fraktur)</option>
-                    <option value="bold-fraktur">𝖌𝖔𝖙𝖍𝖎𝖈 (Bold Gothic)</option>
-                    <option value="double-struck">𝕕𝕠𝕦𝕓𝕝𝕖 (Double Struck)</option>
-                    <option value="bubble">ⓑⓤⓑⓑⓛⓔ (Bubble)</option>
-                    <option value="bubble-black">🅑🅤🅑🅑🅛🅔 (Black Bubble)</option>
-                    <option value="square">🅂🅀🅄🄰🅁🄴 (Square)</option>
-                    <option value="square-black">🅰🅱🅲 (Black Square)</option>
-                    <option value="small-caps">ѕᴍᴀʟʟ ᴄᴀᴘs (Small Caps)</option>
-                    <option value="monospace">𝚜𝚊𝚕𝚎 (Monospace)</option>
-                    <option value="normal">sale (Clear Style)</option>
+                    <option value="" disabled>Style</option>
+                    <option value="sans-bold">Sans Bold</option>
+                    <option value="sans-italic">Sans Italic</option>
+                    <option value="sans-bold-italic">Bold Italic</option>
+                    <option value="serif-bold">Serif Bold</option>
+                    <option value="serif-italic">Serif Italic</option>
+                    <option value="script">Script</option>
+                    <option value="bold-script">Bold Script</option>
+                    <option value="fraktur">Fraktur</option>
+                    <option value="double-struck">Double Struck</option>
+                    <option value="small-caps">Small Caps</option>
+                    <option value="monospace">Monospace</option>
+                    <option value="normal">Clear Style</option>
                   </select>
                 </div>
 
-                {/* Row 2: Sales Tags, Dividers, Auto-Design & Live Preview */}
-                <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-slate-200/60 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-hairline">
                   <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
                       onClick={handleAutoBeautify}
-                      className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/30 rounded flex items-center gap-1 transition-all"
-                      title="১-ক্লিকে অটো-ডিজাইন (Italic Title, Spec Bullets & Condition Notes)"
+                      className="h-6 px-2 bg-surface-raised hover:bg-surface-hover text-ink-primary border border-hairline rounded flex items-center gap-1 text-[11px] font-medium"
                     >
-                      <Sparkles size={11} />
-                      <span>✨ Auto-Design</span>
+                      <Sparkles size={11} strokeWidth={1.5} className="text-accent-text" />
+                      <span>Format</span>
                     </button>
 
-                    {/* Sales Snippets Dropdown */}
                     <select
                       onChange={(e) => {
                         if (e.target.value) {
@@ -2378,18 +2238,14 @@ export const PopupApp: React.FC = () => {
                         }
                       }}
                       defaultValue=""
-                      className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold"
-                      title="Insert Sales Elements (Price, Delivery, WhatsApp, Warranty)"
+                      className="h-6 px-1.5 bg-surface-bg border border-hairline rounded text-[11px] text-ink-primary font-medium"
                     >
-                      <option value="" disabled>🏷️ 1-Click Sales Tags</option>
+                      <option value="" disabled>Sales tags</option>
                       {SALES_SNIPPETS.map(s => (
-                        <option key={s.id} value={s.id}>
-                          {s.icon} {s.name}
-                        </option>
+                        <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
 
-                    {/* Borders Dropdown */}
                     <select
                       onChange={(e) => {
                         if (e.target.value) {
@@ -2398,112 +2254,103 @@ export const PopupApp: React.FC = () => {
                         }
                       }}
                       defaultValue=""
-                      className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[11px] text-slate-700 dark:text-slate-300"
-                      title="Insert Decorative Divider Lines"
+                      className="h-6 px-1.5 bg-surface-bg border border-hairline rounded text-[11px] text-ink-secondary"
                     >
-                      <option value="" disabled>➖ Borders</option>
+                      <option value="" disabled>Borders</option>
                       {DECORATIVE_DIVIDERS.map(d => (
-                        <option key={d.name} value={d.value}>
-                          {d.name}
-                        </option>
+                        <option key={d.name} value={d.value}>{d.name}</option>
                       ))}
                     </select>
                   </div>
 
-                  {/* Live FB Preview Toggle Button */}
                   <button
                     type="button"
                     onClick={() => setShowLivePreview(prev => !prev)}
-                    className={`px-2 py-0.5 rounded font-bold text-[11px] flex items-center gap-1 transition-all ${
+                    className={`h-6 px-2 rounded font-medium text-[11px] flex items-center gap-1 transition-colors duration-150 ${
                       showLivePreview
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:border-blue-400'
+                        ? 'bg-accent text-white'
+                        : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
                     }`}
-                    title="Toggle Live Facebook Post Preview"
                   >
-                    {showLivePreview ? <EyeOff size={11} /> : <Eye size={11} />}
-                    <span>{showLivePreview ? 'Edit Text' : '👁️ FB Preview'}</span>
+                    {showLivePreview ? <EyeOff size={11} strokeWidth={1.5} /> : <Eye size={11} strokeWidth={1.5} />}
+                    <span>{showLivePreview ? 'Edit' : 'Preview'}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Duplicate Detection Alert */}
               {caption.trim() && deduplicateRepeatedCaption(caption) !== caption && (
-                <div className="flex items-center justify-between p-2 bg-amber-500/10 border border-amber-500/40 rounded-lg text-[11px] text-amber-700 dark:text-amber-300">
-                  <span>⚠️ ডুপ্লিকেট ক্যাপশন ধরা পড়েছে</span>
+                <div className="flex items-center justify-between p-2 bg-semantic-warning/10 border border-semantic-warning/25 rounded-lg text-[11px] text-ink-primary">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle size={12} strokeWidth={1.5} className="text-semantic-warning" />
+                    <span>ডুপ্লিকেট ক্যাপশন পাওয়া গেছে</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
                       setCaption(deduplicateRepeatedCaption(caption));
-                      showToast('ডুপ্লিকেট লেখা দূর করা হয়েছে!');
+                      showToast('ডুপ্লিকেট লেখা মুছে ফেলা হয়েছে');
                     }}
-                    className="px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded text-[10px] transition-colors"
+                    className="px-2 py-0.5 bg-surface-raised border border-hairline text-ink-primary font-medium rounded text-[11px]"
                   >
-                    মুছুন (Fix)
+                    Fix
                   </button>
                 </div>
               )}
 
-              {/* View Mode: Live FB Preview OR Main Textarea */}
               {showLivePreview ? (
-                <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-b-xl border-t-0 space-y-2.5 animate-fadeIn shadow-inner">
-                  {/* Mock Facebook Post Header */}
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-sm">
+                <div className="p-3 bg-surface-card border border-hairline rounded-b-xl border-t-0 space-y-2.5 animate-fadeIn">
+                  <div className="flex items-center justify-between pb-2 border-b border-hairline">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-full bg-accent text-white font-medium text-xs flex items-center justify-center flex-shrink-0">
                         {account?.name ? account.name.charAt(0).toUpperCase() : 'U'}
                       </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                          <span>{account?.name || 'Your Profile'}</span>
-                          <span className="text-slate-400 font-normal">▶</span>
-                          <span className="text-blue-600 dark:text-blue-400 font-bold truncate max-w-[150px]">
-                            {selectedCount > 0 ? (groups.find(g => selectedIdsOrder.includes(g.id))?.name || 'Facebook Group') : 'Target Group'}
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-ink-primary flex items-center gap-1 truncate">
+                          <span className="truncate">{account?.name || 'Your profile'}</span>
+                          <span className="text-ink-muted">›</span>
+                          <span className="text-accent-text truncate max-w-[130px]">
+                            {selectedCount > 0 ? (groups.find(g => selectedIdsOrder.includes(g.id))?.name || 'Group') : 'Target group'}
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-400 flex items-center gap-1 font-medium">
+                        <div className="text-[11px] text-ink-muted flex items-center gap-1">
                           <span>Just now</span>
                           <span>·</span>
-                          <span>Public group</span>
-                          <span>·</span>
-                          <span>🌐</span>
+                          <Globe size={10} strokeWidth={1.5} />
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowLivePreview(false)}
-                      className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline font-bold"
+                      className="text-[11px] text-accent-text hover:underline font-medium flex-shrink-0"
                     >
-                      ✎ Edit Post
+                      Edit
                     </button>
                   </div>
 
-                  {/* Rendered Live Styled Caption */}
-                  <div className="text-xs text-slate-800 dark:text-slate-100 leading-relaxed max-h-[180px] overflow-y-auto space-y-1 p-1">
+                  <div className="text-xs text-ink-primary leading-relaxed max-h-[160px] overflow-y-auto space-y-1">
                     {renderPreviewCaption(caption)}
                   </div>
 
-                  {/* Rendered Attached Media Grid */}
                   {images.length > 0 && (
-                    <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
+                    <div className="rounded-lg overflow-hidden border border-hairline bg-surface-bg">
                       {images.length === 1 && (
-                        <img src={images[0]} alt="Post media" className="w-full h-36 object-cover" />
+                        <img src={images[0]} alt="Post media" className="w-full h-32 object-cover" />
                       )}
                       {images.length === 2 && (
                         <div className="grid grid-cols-2 gap-1">
-                          <img src={images[0]} alt="Media 1" className="w-full h-28 object-cover" />
-                          <img src={images[1]} alt="Media 2" className="w-full h-28 object-cover" />
+                          <img src={images[0]} alt="Media 1" className="w-full h-24 object-cover" />
+                          <img src={images[1]} alt="Media 2" className="w-full h-24 object-cover" />
                         </div>
                       )}
                       {images.length >= 3 && (
                         <div className="grid grid-cols-3 gap-1">
-                          <img src={images[0]} alt="Media 1" className="w-full h-24 object-cover" />
-                          <img src={images[1]} alt="Media 2" className="w-full h-24 object-cover" />
+                          <img src={images[0]} alt="Media 1" className="w-full h-20 object-cover" />
+                          <img src={images[1]} alt="Media 2" className="w-full h-20 object-cover" />
                           <div className="relative">
-                            <img src={images[2]} alt="Media 3" className="w-full h-24 object-cover" />
+                            <img src={images[2]} alt="Media 3" className="w-full h-20 object-cover" />
                             {images.length > 3 && (
-                              <div className="absolute inset-0 bg-black/60 text-white font-bold text-sm flex items-center justify-center">
+                              <div className="absolute inset-0 bg-black/65 text-white font-mono font-medium text-xs flex items-center justify-center tabular-nums">
                                 +{images.length - 3}
                               </div>
                             )}
@@ -2513,17 +2360,10 @@ export const PopupApp: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Mock Facebook Engagement Bar */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-around text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
-                    <div className="flex items-center gap-1 hover:text-blue-600 cursor-pointer">
-                      <span>👍</span> Like
-                    </div>
-                    <div className="flex items-center gap-1 hover:text-blue-600 cursor-pointer">
-                      <span>💬</span> Comment
-                    </div>
-                    <div className="flex items-center gap-1 hover:text-blue-600 cursor-pointer">
-                      <span>↗️</span> Share
-                    </div>
+                  <div className="pt-2 border-t border-hairline flex items-center justify-around text-ink-muted text-[11px]">
+                    <span className="flex items-center gap-1"><ThumbsUp size={12} strokeWidth={1.5} /> Like</span>
+                    <span className="flex items-center gap-1"><MessageSquare size={12} strokeWidth={1.5} /> Comment</span>
+                    <span className="flex items-center gap-1"><Share2 size={12} strokeWidth={1.5} /> Share</span>
                   </div>
                 </div>
               ) : (
@@ -2533,12 +2373,12 @@ export const PopupApp: React.FC = () => {
                   value={caption}
                   onChange={e => setCaption(e.target.value)}
                   onPaste={handlePasteCaption}
-                  placeholder="What are you posting? Write your full listing caption, details, price, phone number...&#10;&#10;Use H1, H2, Bold, Italic, Bullets, Sales Tags above to design your caption!"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-b-xl rounded-t-none border-t-0 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 leading-relaxed resize-none"
+                  placeholder="Write your listing caption, price, and contact details"
+                  className="w-full p-3 bg-surface-bg border border-hairline rounded-b-xl rounded-t-none border-t-0 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft leading-relaxed resize-none"
                 />
               )}
 
-              {/* Row 3: Quick Clickable Emojis Strip & More Button */}
+              {/* Quick Emojis Strip */}
               <div className="flex items-center justify-between gap-1 py-0.5 text-xs">
                 <div className="flex items-center gap-1 overflow-x-auto py-0.5 flex-1 no-scrollbar">
                   {POPULAR_QUICK_EMOJIS.map(emoji => (
@@ -2546,7 +2386,7 @@ export const PopupApp: React.FC = () => {
                       key={emoji}
                       type="button"
                       onClick={() => handleInsertEmojiAtCursor(emoji)}
-                      className="px-1.5 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-transform active:scale-125 text-sm"
+                      className="w-7 h-7 rounded hover:bg-surface-raised text-sm flex items-center justify-center flex-shrink-0"
                       title={`Insert ${emoji}`}
                     >
                       {emoji}
@@ -2557,48 +2397,42 @@ export const PopupApp: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsEmojiPickerOpen(prev => !prev)}
-                  className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded text-[11px] font-bold flex items-center gap-1 shrink-0 ml-1 transition-colors"
-                  title="More categorized Facebook emojis"
+                  className="h-7 px-2 bg-surface-card hover:bg-surface-raised text-ink-secondary hover:text-ink-primary border border-hairline rounded-md text-[11px] font-medium flex items-center gap-1 shrink-0 ml-1"
                 >
-                  <Smile size={12} />
-                  <span>More...</span>
+                  <Smile size={12} strokeWidth={1.5} />
+                  <span>More</span>
                 </button>
               </div>
 
-              {/* Categorized Emojis Modal / Popover */}
               {isEmojiPickerOpen && (
-                <div className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2 shadow-lg animate-fadeIn text-xs">
+                <div className="p-3 bg-surface-card border border-hairline-strong rounded-xl space-y-2 shadow-panel animate-fadeIn text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1">
-                      <span>😀</span> Facebook Sales Emojis
-                    </span>
+                    <span className="font-medium text-ink-primary">Listing emojis</span>
                     <button
                       type="button"
                       onClick={() => setIsEmojiPickerOpen(false)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+                      className="text-ink-muted hover:text-ink-primary p-0.5"
                     >
-                      <X size={13} />
+                      <X size={13} strokeWidth={1.5} />
                     </button>
                   </div>
 
-                  {/* Search Emojis */}
                   <input
                     type="text"
                     value={emojiSearchTerm}
                     onChange={e => setEmojiSearchTerm(e.target.value)}
-                    placeholder="Search emoji (e.g. fire, money, phone)..."
-                    className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-[11px] text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    placeholder="Search"
+                    className="w-full h-7 px-2 bg-surface-bg border border-hairline rounded-md text-[11px] text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                   />
 
-                  {/* Category Filter Pills */}
-                  <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[10px]">
+                  <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] no-scrollbar">
                     <button
                       type="button"
                       onClick={() => setSelectedEmojiCategory('all')}
-                      className={`px-2 py-0.5 rounded-full font-bold transition-colors ${
+                      className={`px-2 py-0.5 rounded-md font-medium ${
                         selectedEmojiCategory === 'all'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          ? 'bg-accent text-white'
+                          : 'bg-surface-bg text-ink-secondary border border-hairline'
                       }`}
                     >
                       All
@@ -2608,25 +2442,24 @@ export const PopupApp: React.FC = () => {
                         key={cat.category}
                         type="button"
                         onClick={() => setSelectedEmojiCategory(cat.category)}
-                        className={`px-2 py-0.5 rounded-full font-medium whitespace-nowrap transition-colors ${
+                        className={`px-2 py-0.5 rounded-md font-medium whitespace-nowrap ${
                           selectedEmojiCategory === cat.category
-                            ? 'bg-blue-600 text-white font-bold'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            ? 'bg-accent text-white'
+                            : 'bg-surface-bg text-ink-secondary border border-hairline'
                         }`}
                       >
-                        {cat.category.split(' ')[0]} {cat.category.split(' ')[1]}
+                        {cat.category}
                       </button>
                     ))}
                   </div>
 
-                  {/* Emoji Grid */}
                   <div className="max-h-28 overflow-y-auto space-y-2 pr-1">
                     {EMOJI_CATEGORIES.filter(cat => selectedEmojiCategory === 'all' || selectedEmojiCategory === cat.category).map(cat => {
                       const filteredEmojis = cat.emojis.filter(e => !emojiSearchTerm.trim() || e.includes(emojiSearchTerm) || cat.category.toLowerCase().includes(emojiSearchTerm.toLowerCase()));
                       if (filteredEmojis.length === 0) return null;
                       return (
                         <div key={cat.category} className="space-y-1">
-                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          <div className="text-[11px] font-medium text-ink-muted">
                             {cat.category}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -2638,8 +2471,7 @@ export const PopupApp: React.FC = () => {
                                   handleInsertEmojiAtCursor(emoji);
                                   showToast(`Inserted ${emoji}`);
                                 }}
-                                className="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-base transition-transform active:scale-125"
-                                title={`Insert ${emoji}`}
+                                className="w-7 h-7 flex items-center justify-center rounded hover:bg-surface-raised text-base"
                               >
                                 {emoji}
                               </button>
@@ -2653,12 +2485,12 @@ export const PopupApp: React.FC = () => {
               )}
             </div>
 
-            {/* Media / Photos & Videos Upload */}
+            {/* Media Upload */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <ImageIcon size={13} className="text-blue-500" />
-                  <span>Attach Media ({images.length})</span>
+                <label className="font-medium text-ink-primary flex items-center gap-1.5">
+                  <ImageIcon size={14} strokeWidth={1.5} className="text-ink-secondary" />
+                  <span className="tabular-nums">Media ({images.length})</span>
                 </label>
 
                 <input
@@ -2673,36 +2505,37 @@ export const PopupApp: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-bold flex items-center gap-1"
+                  className="text-xs text-accent-text hover:underline font-medium flex items-center gap-1"
                 >
-                  <UploadCloud size={13} />
-                  <span>Add Photos/Videos</span>
+                  <UploadCloud size={13} strokeWidth={1.5} />
+                  <span>Add files</span>
                 </button>
               </div>
 
-              {/* Media Thumbnails Preview */}
               {images.length > 0 ? (
-                <div className="grid grid-cols-4 gap-2 p-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 max-h-[110px] overflow-y-auto">
+                <div className="grid grid-cols-4 gap-2 p-2 bg-surface-card rounded-xl border border-hairline max-h-[110px] overflow-y-auto">
                   {images.map((img, idx) => {
                     const isVideo = img.startsWith('data:video') || img.includes('video') || img.endsWith('.mp4') || img.endsWith('.webm') || img.endsWith('.mov');
                     return (
-                      <div key={idx} className="relative group w-full aspect-square rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900">
+                      <div key={idx} className="relative group w-full aspect-square rounded-lg overflow-hidden border border-hairline bg-surface-bg">
                         {isVideo ? (
-                          <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
+                          <div className="w-full h-full relative flex items-center justify-center bg-surface-deep">
                             <video src={img} className="w-full h-full object-cover" />
-                            <span className="absolute bottom-1 left-1 bg-black/80 text-emerald-400 text-[9px] font-bold px-1 rounded flex items-center gap-0.5">
-                              ▶ Video
+                            <span className="absolute bottom-1 left-1 bg-black/80 text-semantic-positive text-[9px] font-medium px-1 rounded flex items-center gap-0.5">
+                              <Video size={9} strokeWidth={1.5} />
+                              <span>Video</span>
                             </span>
                           </div>
                         ) : (
-                          <img src={img} alt={`Upload ${idx}`} className="w-full h-full object-cover" />
+                          <img src={img} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
                         )}
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
-                          className="absolute top-1 right-1 p-0.5 bg-black/70 hover:bg-rose-600 text-white rounded-full transition-colors z-10"
+                          className="absolute top-1 right-1 p-0.5 bg-black/75 hover:bg-semantic-negative text-white rounded-full transition-colors duration-150 z-10"
+                          aria-label="Remove media"
                         >
-                          <X size={10} />
+                          <X size={10} strokeWidth={1.5} />
                         </button>
                       </div>
                     );
@@ -2711,71 +2544,71 @@ export const PopupApp: React.FC = () => {
               ) : (
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-xl p-3 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-800/30"
+                  className="border border-dashed border-hairline-strong hover:border-ink-muted rounded-xl p-3 text-center cursor-pointer transition-colors duration-150 bg-surface-card"
                 >
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    Click to select photos or videos (MP4, WEBM) to post
+                  <div className="text-xs text-ink-muted">
+                    Select photos or videos (MP4, WEBM)
                   </div>
                 </div>
               )}
             </div>
 
             {/* Collapsible Listing Details */}
-            <div className="pt-1">
+            <div>
               <button
                 type="button"
                 onClick={() => setShowOptionalFields(!showOptionalFields)}
-                className="w-full flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-semibold py-1"
+                className="w-full flex items-center justify-between text-xs text-ink-secondary hover:text-ink-primary font-medium py-1"
               >
-                <span>Optional Listing Details (Price, Phone, Location)</span>
-                {showOptionalFields ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                <span>Optional listing details</span>
+                {showOptionalFields ? <ChevronUp size={14} strokeWidth={1.5} /> : <ChevronDown size={14} strokeWidth={1.5} />}
               </button>
 
               {showOptionalFields && (
-                <div className="space-y-2 pt-1.5 animate-fadeIn">
+                <div className="space-y-2 pt-2 animate-fadeIn">
                   <input
                     type="text"
-                    placeholder="Product / Title (e.g. Yamaha FZ-S Version 3)"
+                    placeholder="Product title"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
-                    className="w-full p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                    className="w-full h-8 px-2.5 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
-                      placeholder="Price (e.g. ৳ 1,85,000)"
+                      placeholder="Price"
                       value={price}
                       onChange={e => setPrice(e.target.value)}
-                      className="p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                      className="h-8 px-2.5 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                     />
                     <input
                       type="text"
-                      placeholder="Phone (e.g. 017XXXXXXXX)"
+                      placeholder="Phone"
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
-                      className="p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                      className="h-8 px-2.5 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                     />
                   </div>
                   <input
                     type="text"
-                    placeholder="Location (e.g. Dhaka, Feni, Mirpur)"
+                    placeholder="Location"
                     value={location}
                     onChange={e => setLocation(e.target.value)}
-                    className="w-full p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                    className="w-full h-8 px-2.5 bg-surface-card border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                   />
                 </div>
               )}
             </div>
 
-            {/* Delay Interval Selection */}
-            <div className="flex items-center justify-between text-[11px] p-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800">
-              <span className="text-slate-600 dark:text-slate-400 font-semibold flex items-center gap-1">
-                <Clock size={12} />
-                <span>Pacing Delay:</span>
+            {/* Pacing Delay */}
+            <div className="flex items-center justify-between text-xs p-2.5 bg-surface-card rounded-xl border border-hairline">
+              <span className="text-ink-secondary font-medium flex items-center gap-1.5">
+                <Clock size={13} strokeWidth={1.5} className="text-ink-muted" />
+                <span>Pacing delay</span>
               </span>
-              <div className="flex items-center gap-1 font-bold">
+              <div className="flex items-center gap-1 font-mono tabular-nums">
                 {[
-                  { sec: 0, label: '⚡ 0s (Super Fast)' },
+                  { sec: 0, label: '0s' },
                   { sec: 2, label: '2s' },
                   { sec: 5, label: '5s' },
                   { sec: 10, label: '10s' },
@@ -2784,10 +2617,10 @@ export const PopupApp: React.FC = () => {
                     key={sec}
                     type="button"
                     onClick={() => setDelaySec(sec)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                    className={`h-6 px-2 rounded text-[11px] font-medium transition-colors duration-150 ${
                       delaySec === sec
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                        ? 'bg-accent text-white'
+                        : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
                     {label}
@@ -2795,105 +2628,99 @@ export const PopupApp: React.FC = () => {
                 ))}
               </div>
             </div>
-
           </div>
 
-          {/* Footer Submit Button */}
-          <div className="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex-shrink-0">
+          {/* Footer Submit */}
+          <div className="px-4 py-3 border-t border-hairline bg-surface-deep flex-shrink-0">
             <button
+              type="button"
               onClick={handleStartPosting}
               disabled={isSubmittingPost || !caption.trim()}
-              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
+              className="w-full h-9 px-4 bg-accent hover:bg-accent-hover disabled:opacity-45 text-white font-medium text-xs rounded-lg transition-colors duration-150 flex items-center justify-center gap-2 tabular-nums"
             >
               {isSubmittingPost ? (
                 <>
-                  <RefreshCw size={14} className="animate-spin" />
-                  <span>Starting Posting Queue...</span>
+                  <RefreshCw size={14} strokeWidth={1.5} className="animate-spin" />
+                  <span>Starting queue...</span>
                 </>
               ) : (
                 <>
-                  <Send size={14} />
-                  <span>Start Posting to {selectedCount} Groups</span>
+                  <Send size={14} strokeWidth={1.5} />
+                  <span>Start posting to {selectedCount} groups</span>
                 </>
               )}
             </button>
           </div>
-
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW 3: IN-POPUP LIVE POSTING QUEUE (Sequential Tab Posting Progress) */}
+      {/* VIEW 3: IN-POPUP LIVE POSTING QUEUE */}
       {/* ========================================================================= */}
       {view === 'posting-queue' && (
         <div className="flex flex-col h-full overflow-hidden animate-fadeIn">
-          
           {/* Header */}
-          <div className="flex items-center justify-between px-4 pt-3.5 pb-2 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+          <div className="h-12 flex items-center justify-between px-4 border-b border-hairline bg-surface-deep flex-shrink-0">
             <button
+              type="button"
               onClick={() => setView('select-groups')}
-              className="text-xs text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 font-semibold transition-colors"
+              className="text-xs text-ink-secondary hover:text-ink-primary flex items-center gap-1 font-medium transition-colors duration-150"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={14} strokeWidth={1.5} />
               <span>Groups</span>
             </button>
 
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-              Posting Progress
+            <h2 className="text-[14px] font-medium text-ink-primary">
+              Posting progress
             </h2>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={handleDirectUpdate}
-                disabled={isDirectUpdating}
-                className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-all cursor-pointer disabled:opacity-60"
-                title="1-Click Direct Extension Update & Reload"
-              >
-                <RefreshCw size={10} className={isDirectUpdating || hasGithubUpdate ? 'animate-spin text-indigo-500' : ''} />
-                <span>{isDirectUpdating ? 'Updating...' : 'Update'}</span>
-              </button>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
-                {queueState.isRunning ? 'Active' : 'Finished'}
-              </span>
-            </div>
+            <span
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                queueState.isRunning
+                  ? 'bg-semantic-positive/10 text-semantic-positive border-semantic-positive/25'
+                  : 'bg-surface-raised text-ink-muted border-hairline'
+              }`}
+            >
+              {queueState.isRunning ? 'Active' : 'Finished'}
+            </span>
           </div>
 
-          <div className="p-4 flex-1 overflow-y-auto space-y-3.5">
-            
-            {/* Progress Bar & Percentage */}
+          <div className="p-4 flex-1 overflow-y-auto space-y-4">
+            {/* Progress Bar */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary tabular-nums">
                 <span>
-                  Posting {activeIndex > 0 ? activeIndex : postedCount} of {queue.length} groups
+                  Posting {activeIndex > 0 ? activeIndex : postedCount} of {queue.length}
                 </span>
-                <span className="text-emerald-600 dark:text-emerald-400">
+                <span className="font-mono text-semantic-positive">
                   {progressPercent}%
                 </span>
               </div>
 
-              <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div className="w-full bg-surface-raised h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+                  className="bg-semantic-positive h-full rounded-full transition-[width] duration-300 ease-out"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
 
-            {/* Currently Active Group Card */}
+            {/* Active Group Card */}
             {activeGroup ? (
-              <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-2xl space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                    <span>Current Group (#{activeIndex})</span>
+              <div className="p-3.5 bg-surface-card border border-hairline rounded-xl space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-accent-text font-medium flex items-center gap-1.5 tabular-nums">
+                    <span className="w-2 h-2 rounded-full bg-semantic-positive" />
+                    <span>Group #{String(activeIndex).padStart(2, '0')}</span>
                   </span>
 
                   <button
+                    type="button"
                     onClick={() => openGroupTab(activeGroup.url)}
-                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
+                    className="text-xs text-accent-text hover:underline flex items-center gap-1 font-medium"
                   >
-                    <span>Open Tab</span>
-                    <ExternalLink size={11} />
+                    <span>Open tab</span>
+                    <ExternalLink size={11} strokeWidth={1.5} />
                   </button>
                 </div>
 
@@ -2902,97 +2729,93 @@ export const PopupApp: React.FC = () => {
                     <img
                       src={activeGroup.imageUrl}
                       alt={activeGroup.name}
-                      className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0"
+                      className="w-9 h-9 rounded-lg object-cover border border-hairline flex-shrink-0"
                     />
                   ) : (
-                    <div className="w-9 h-9 rounded-full bg-blue-200 dark:bg-blue-800 flex items-center justify-center font-bold text-blue-800 dark:text-blue-200 text-xs flex-shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-surface-raised border border-hairline flex items-center justify-center font-medium text-ink-primary text-xs flex-shrink-0">
                       {activeGroup.name.charAt(0).toUpperCase()}
                     </div>
                   )}
 
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate" title={activeGroup.name}>
+                    <div className="text-xs font-medium text-ink-primary truncate" title={activeGroup.name}>
                       {activeGroup.name}
                     </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      ⚡ Auto-posting is running automatically. Hands-free!
+                    <div className="text-[11px] text-ink-muted mt-0.5">
+                      {queueState.isPaused ? 'Session paused' : 'Sequential dispatch active'}
                     </div>
                   </div>
                 </div>
 
-                {/* Caption Snippet */}
                 {activePost && (
-                  <div className="text-[11px] bg-white/80 dark:bg-slate-900/80 p-2 rounded-xl border border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 max-h-16 overflow-y-auto leading-relaxed">
+                  <div className="text-xs bg-surface-bg p-2.5 rounded-lg border border-hairline text-ink-secondary max-h-16 overflow-y-auto leading-relaxed">
                     {activePost.caption || activePost.description}
                   </div>
                 )}
 
-                {/* Queue Controls for Current Item */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="w-full py-2 bg-emerald-600/20 border border-emerald-500/40 text-emerald-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                    <span>⚡ Auto-Posting in Progress (Hands-Free)</span>
-                  </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSkipCurrent(activeItem?.id)}
+                    className="flex-1 h-8 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium text-xs rounded-lg flex items-center justify-center gap-1.5"
+                  >
+                    <SkipForward size={12} strokeWidth={1.5} />
+                    <span>Skip</span>
+                  </button>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleSkipCurrent(activeItem?.id)}
-                      className="flex-1 py-1.5 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
-                    >
-                      <SkipForward size={12} />
-                      <span>Skip</span>
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => sendMessage(queueState.isPaused ? 'RESUME_QUEUE' : 'PAUSE_QUEUE')}
+                    className="flex-1 h-8 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium text-xs rounded-lg flex items-center justify-center gap-1.5"
+                  >
+                    {queueState.isPaused ? <Play size={12} strokeWidth={1.5} /> : <Pause size={12} strokeWidth={1.5} />}
+                    <span>{queueState.isPaused ? 'Resume' : 'Pause'}</span>
+                  </button>
 
-                    <button
-                      onClick={() => sendMessage(queueState.isPaused ? 'RESUME_QUEUE' : 'PAUSE_QUEUE')}
-                      className="flex-1 py-1.5 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
-                    >
-                      {queueState.isPaused ? <Play size={12} /> : <Pause size={12} />}
-                      <span>{queueState.isPaused ? 'Resume' : 'Pause'}</span>
-                    </button>
-
-                    <button
-                      onClick={() => sendMessage('STOP_QUEUE')}
-                      className="p-1.5 bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 rounded-lg transition-colors"
-                      title="Stop Posting Session"
-                    >
-                      <StopCircle size={14} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => sendMessage('STOP_QUEUE')}
+                    className="w-8 h-8 bg-semantic-negative/15 hover:bg-semantic-negative/25 border border-semantic-negative/30 text-semantic-negative rounded-lg flex items-center justify-center"
+                    title="Stop session"
+                  >
+                    <StopCircle size={14} strokeWidth={1.5} />
+                  </button>
                 </div>
               </div>
             ) : (
-              <div className="p-6 text-center space-y-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800">
-                <CheckCircle2 size={32} className="mx-auto text-emerald-500" />
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+              <div className="p-5 text-center space-y-2.5 bg-surface-card rounded-xl border border-hairline">
+                <CheckCircle2 size={28} strokeWidth={1.5} className="mx-auto text-semantic-positive" />
+                <div className="text-xs font-medium text-ink-primary">
                   {queue.length > 0 && postedCount === queue.length
-                    ? '🎉 All Groups Completed!'
+                    ? 'All groups completed'
                     : queue.length > 0
-                    ? `Queue Ready (${queue.length - postedCount} remaining)`
-                    : 'Queue is Idle'}
+                    ? `Queue ready (${queue.length - postedCount} remaining)`
+                    : 'Queue is idle'}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs text-ink-muted">
                   {queue.length > 0 && postedCount === queue.length
-                    ? `Successfully processed ${queue.length} groups!`
+                    ? `Processed ${queue.length} groups`
                     : queue.length > 0
-                    ? 'Click below to start or resume auto-posting to your groups.'
-                    : 'Select groups and click "Start Posting" to begin.'}
+                    ? 'Start or resume the posting queue below'
+                    : 'Select groups and compose a post to begin'}
                 </div>
                 <div className="flex items-center justify-center gap-2 pt-1">
                   {queue.length > 0 && postedCount < queue.length && (
                     <button
+                      type="button"
                       onClick={() => sendMessage('START_QUEUE')}
-                      className="py-2 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition-colors flex items-center gap-1.5"
+                      className="h-8 px-3 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg flex items-center gap-1.5"
                     >
-                      <Play size={13} />
-                      <span>Start / Resume Auto-Posting</span>
+                      <Play size={12} strokeWidth={1.5} />
+                      <span>Start queue</span>
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => setView('select-groups')}
-                    className="py-1.5 px-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg transition-colors"
+                    className="h-8 px-3 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary text-xs font-medium rounded-lg"
                   >
-                    Back to Select Groups
+                    Select groups
                   </button>
                 </div>
               </div>
@@ -3001,14 +2824,14 @@ export const PopupApp: React.FC = () => {
             {/* Upcoming Sequence List */}
             {queue.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Upcoming Queue ({queue.filter(q => q.status === 'READY' || q.status === 'PENDING' || q.status === 'IN_PROGRESS').length} remaining)
+                <div className="text-xs font-medium text-ink-secondary tabular-nums">
+                  Queue ({queue.filter(q => q.status === 'READY' || q.status === 'PENDING' || q.status === 'IN_PROGRESS').length} remaining)
                 </div>
 
-                <div className="max-h-[140px] overflow-y-auto space-y-1 divide-y divide-slate-100 dark:divide-slate-800/60 pr-1">
+                <div className="max-h-[150px] overflow-y-auto border border-hairline rounded-xl bg-surface-card divide-y divide-hairline">
                   {queue.map((item, idx) => {
                     const g = groups.find(grp => grp.id === item.groupId || grp.groupId === item.groupId);
-                    const displayName = g?.name || item.groupName || 'Facebook Group';
+                    const displayName = g?.name || item.groupName || 'Facebook group';
                     const isCurrent = item.id === queueState.currentItemId;
                     const isDone = item.status === 'POSTED';
                     const isSkipped = item.status === 'SKIPPED';
@@ -3016,14 +2839,12 @@ export const PopupApp: React.FC = () => {
                     return (
                       <div
                         key={item.id}
-                        className={`flex items-center gap-2 p-1.5 rounded-lg text-xs ${
-                          isCurrent
-                            ? 'bg-blue-50 dark:bg-blue-950/60 font-semibold text-blue-900 dark:text-blue-300'
-                            : 'text-slate-600 dark:text-slate-400'
+                        className={`flex items-center gap-2 px-3 py-2 text-xs ${
+                          isCurrent ? 'bg-accent/10 font-medium text-ink-primary' : 'text-ink-secondary'
                         }`}
                       >
-                        <span className="w-5 text-[10px] text-slate-400 font-mono">
-                          #{idx + 1}
+                        <span className="w-5 font-mono text-[11px] text-ink-muted tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
                         </span>
 
                         <span className="flex-1 truncate" title={displayName}>
@@ -3031,19 +2852,13 @@ export const PopupApp: React.FC = () => {
                         </span>
 
                         {isDone && (
-                          <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.2 rounded">
-                            Posted
-                          </span>
+                          <span className="text-[10px] font-medium text-semantic-positive">Posted</span>
                         )}
                         {isSkipped && (
-                          <span className="text-[9px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
-                            Skipped
-                          </span>
+                          <span className="text-[10px] font-medium text-ink-muted">Skipped</span>
                         )}
                         {isCurrent && (
-                          <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-950 px-1.5 py-0.2 rounded animate-pulse">
-                            Active
-                          </span>
+                          <span className="text-[10px] font-medium text-accent-text">Active</span>
                         )}
                       </div>
                     );
@@ -3051,42 +2866,39 @@ export const PopupApp: React.FC = () => {
                 </div>
               </div>
             )}
-
           </div>
 
           {/* Footer Navigation */}
-          <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between text-xs flex-shrink-0">
+          <div className="px-4 py-3 border-t border-hairline bg-surface-deep flex items-center justify-between text-xs flex-shrink-0">
             <button
+              type="button"
               onClick={() => setView('select-groups')}
-              className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 font-semibold"
+              className="text-ink-secondary hover:text-ink-primary font-medium"
             >
-              ← Select Groups
+              Select groups
             </button>
             <button
+              type="button"
               onClick={() => openDashboard('queue')}
-              className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+              className="text-accent-text hover:underline font-medium"
             >
-              Full Queue View ↗
+              Full queue view
             </button>
           </div>
-
         </div>
       )}
 
-      {/* Update Modal */}
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
         onShowToast={showToast}
       />
 
-      {/* Mobile Setup Modal */}
       <MobileSetupModal
         isOpen={isMobileModalOpen}
         onClose={() => setIsMobileModalOpen(false)}
         onShowToast={showToast}
       />
-
     </div>
   );
 };

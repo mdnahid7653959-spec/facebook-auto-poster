@@ -6,9 +6,8 @@ import {
   ExternalLink,
   Copy,
   X,
-  Sparkles,
   Check,
-  Chrome,
+  Globe,
 } from 'lucide-react';
 
 interface MobileSetupModalProps {
@@ -35,7 +34,7 @@ export const MobileSetupModal: React.FC<MobileSetupModalProps> = ({
     try {
       await navigator.clipboard.writeText(downloadUrl);
       setCopied(true);
-      if (onShowToast) onShowToast('📋 মোবাইলের ডাউনলোড লিংক কপি হয়েছে!');
+      if (onShowToast) onShowToast('মোবাইল ডাউনলোড লিংক কপি হয়েছে');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // fallback
@@ -43,132 +42,130 @@ export const MobileSetupModal: React.FC<MobileSetupModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 animate-fadeIn">
-      <div className="w-full max-w-[390px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col text-slate-800 dark:text-slate-100 max-h-[92vh]">
+    <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-3 animate-fadeIn">
+      <div className="w-full max-w-[390px] bg-surface-card border border-hairline-strong rounded-2xl shadow-panel overflow-hidden flex flex-col text-ink-primary max-h-[92vh]">
         {/* Header */}
-        <div className="px-4 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 text-white flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-white/20 backdrop-blur-sm">
-              <Smartphone size={18} className="text-white" />
+        <div className="px-5 py-4 border-b border-hairline flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-surface-raised border border-hairline flex items-center justify-center text-ink-secondary">
+              <Smartphone size={16} strokeWidth={1.5} />
             </div>
             <div>
-              <h3 className="text-sm font-bold leading-tight">Mobile Setup Guide</h3>
-              <p className="text-[10px] text-indigo-100">Android ফোনে এক্সটেনশন ব্যবহারের নিয়ম</p>
+              <h3 className="text-sm font-medium text-ink-primary leading-5">Mobile Setup Guide</h3>
+              <p className="text-xs text-ink-muted">Android ফোনে এক্সটেনশন ব্যবহারের নিয়ম</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            aria-label="Close mobile guide"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150 cursor-pointer"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-4 space-y-3.5 text-xs overflow-y-auto flex-1">
-          {/* Quick Notice */}
-          <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 flex items-start gap-2.5">
-            <Sparkles size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
-              <strong className="text-indigo-950 dark:text-indigo-200">১০০% মোবাইল সাপোর্টেড:</strong> আপনি অ্যান্ড্রয়েড ফোনে <strong>Kiwi Browser</strong> দিয়ে কম্পিউটার ছাড়াই সব গ্রুপে পোস্ট ও অটো-জয়েন করতে পারবেন!
-            </div>
+        <div className="p-4 space-y-3 text-xs overflow-y-auto flex-1">
+          <div className="p-3 rounded-xl bg-surface-bg border border-hairline text-xs leading-5 text-ink-secondary">
+            <strong className="font-medium text-ink-primary">Android support:</strong> Kiwi Browser বা Lemur Browser দিয়ে কম্পিউটার ছাড়াই সব গ্রুপে পোস্ট ও জয়েন করা যাবে।
           </div>
 
-          {/* Steps */}
-          <div className="space-y-2.5">
-            {/* Step 1 */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 space-y-1">
-              <div className="font-bold text-[11px] text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">1</span>
+          <div className="space-y-2">
+            {/* Step 01 */}
+            <div className="p-3 rounded-xl bg-surface-bg border border-hairline space-y-1">
+              <div className="font-medium text-xs text-ink-primary flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">01</span>
                 <span>Kiwi Browser ইন্সটল করুন</span>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-6.5 leading-normal">
-                ফোনের Google Play Store থেকে <strong>Kiwi Browser</strong> (বা <strong>Lemur Browser</strong>) ডাউনলোড করে ওপেন করুন।
+              <p className="text-xs text-ink-secondary pl-6 leading-5">
+                ফোনের Google Play Store থেকে Kiwi Browser বা Lemur Browser ডাউনলোড করে ওপেন করুন।
               </p>
             </div>
 
-            {/* Step 2 */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 space-y-1.5">
-              <div className="font-bold text-[11px] text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">2</span>
+            {/* Step 02 */}
+            <div className="p-3 rounded-xl bg-surface-bg border border-hairline space-y-2">
+              <div className="font-medium text-xs text-ink-primary flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">02</span>
                 <span>মোবাইল জিপ ফাইল ডাউনলোড করুন</span>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-6.5 leading-normal">
-                ফোনে <code className="bg-slate-200 dark:bg-slate-700 px-1 py-0.5 rounded text-blue-600 dark:text-blue-400 font-mono font-bold">AI-Group-Poster-Mobile.zip</code> ডাউনলোড করুন।
+              <p className="text-xs text-ink-secondary pl-6 leading-5">
+                ফোনে <code className="bg-surface-raised px-1.5 py-0.5 rounded text-ink-primary font-mono text-[11px]">AI-Group-Poster-Mobile.zip</code> ডাউনলোড করুন।
               </p>
-              <div className="pl-6.5 pt-1 flex items-center gap-2">
+              <div className="pl-6 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                  className="h-8 px-3 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 >
-                  {copied ? <Check size={11} /> : <Copy size={11} />}
-                  <span>{copied ? 'Copied Link!' : 'Copy Direct Zip Link'}</span>
+                  {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+                  <span>{copied ? 'Copied' : 'Copy zip link'}</span>
                 </button>
                 <a
                   href={downloadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold flex items-center gap-1 transition-colors"
+                  className="h-8 px-3 rounded-lg border border-hairline-strong hover:bg-surface-raised text-ink-secondary hover:text-ink-primary text-xs font-medium flex items-center gap-1.5 transition-colors duration-150"
                 >
-                  <Download size={11} />
-                  <span>Download Zip</span>
+                  <Download size={14} strokeWidth={1.5} />
+                  <span>Download</span>
                 </a>
               </div>
             </div>
 
-            {/* Step 3 */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 space-y-1">
-              <div className="font-bold text-[11px] text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">3</span>
+            {/* Step 03 */}
+            <div className="p-3 rounded-xl bg-surface-bg border border-hairline space-y-1">
+              <div className="font-medium text-xs text-ink-primary flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">03</span>
                 <span>Kiwi Browser-এ এক্সটেনশন লোড করুন</span>
               </div>
-              <ol className="text-[10px] text-slate-500 dark:text-slate-400 pl-6.5 space-y-0.5 list-disc ml-2">
-                <li>Kiwi Browser-এর ৩টি ডট (<strong>⋮</strong>) মেনুতে যান ➔ <strong>Extensions</strong> চাপুন।</li>
-                <li>উপরে <strong>Developer mode</strong> অন করুন।</li>
-                <li><strong>+ (from .zip)</strong> বাটনে ট্যাপ করে আপনার ডাউনলোড করা জিপ ফাইলটি সিলেক্ট করুন।</li>
+              <ol className="text-xs text-ink-secondary pl-10 space-y-1 list-disc leading-5">
+                <li>Kiwi Browser-এর মেনু (⋮) থেকে Extensions চাপুন।</li>
+                <li>উপরে Developer mode অন করুন।</li>
+                <li>+ (from .zip) বাটনে ডাউনলোড করা জিপ ফাইলটি সিলেক্ট করুন।</li>
               </ol>
             </div>
 
-            {/* Step 4 */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 space-y-1">
-              <div className="font-bold text-[11px] text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">4</span>
-                <span>ফেসবুকে Desktop Site অন করে পোস্ট শুরু</span>
+            {/* Step 04 */}
+            <div className="p-3 rounded-xl bg-surface-bg border border-hairline space-y-1">
+              <div className="font-medium text-xs text-ink-primary flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">04</span>
+                <span>Desktop Site অন করে পোস্ট শুরু</span>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-6.5 leading-normal">
-                Kiwi Browser-এ <code className="bg-slate-200 dark:bg-slate-700 px-1 py-0.5 rounded font-mono font-bold">facebook.com</code> এ গিয়ে ৩টি ডট (<strong>⋮</strong>) থেকে <strong>"Desktop site"</strong> টিক দিন। এরপর ৩ ডট মেনুর একদম নিচে এক্সটেনশন আইকন থেকে সরাসরি ক্যাপশন, ফটো ও ভিডিও দিয়ে পোস্ট শুরু করুন!
+              <p className="text-xs text-ink-secondary pl-6 leading-5">
+                <code className="bg-surface-raised px-1.5 py-0.5 rounded font-mono text-[11px] text-ink-primary">facebook.com</code> এ গিয়ে মেনু থেকে Desktop site চালু করুন এবং এক্সটেনশন আইকন থেকে পোস্ট শুরু করুন।
               </p>
             </div>
 
-            {/* Step 5: Direct Mobile App Icon */}
-            <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-1">
-              <div className="font-bold text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>ফোনের স্ক্রিনে সরাসরি অ্যাপের মতো ব্যবহার (Add to Home Screen)</span>
+            {/* Step 05 */}
+            <div className="p-3 rounded-xl bg-semantic-positive/10 border border-semantic-positive/25 space-y-1">
+              <div className="font-medium text-xs text-ink-primary flex items-center gap-2">
+                <CheckCircle2 size={14} strokeWidth={1.5} className="text-semantic-positive shrink-0" />
+                <span>Add to Home Screen</span>
               </div>
-              <p className="text-[10px] text-emerald-800 dark:text-emerald-300/90 leading-normal">
-                এক্সটেনশনের ড্যাশবোর্ড ওপেন করে Kiwi-এর ৩টি ডট (<strong>⋮</strong>) চেপে <strong>"Add to Home screen"</strong> বা <strong>"Install app"</strong> চাপুন। তাহলে আপনার ফোনের হোম স্ক্রিনে ফেসবুক পোস্টার অ্যাপের নিজস্ব আইকন চলে আসবে এবং ফুল-স্ক্রিন অ্যাপ আকারে ওপেন হবে!
+              <p className="text-xs text-ink-secondary pl-6 leading-5">
+                ড্যাশবোর্ড ওপেন করে ব্রাউজার মেনু থেকে Add to Home screen চাপলে অ্যাপের মতো ওপেন হবে।
               </p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-4 py-3 bg-surface-deep/60 border-t border-hairline flex items-center justify-between flex-shrink-0">
           <a
             href={repoUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-semibold"
+            className="text-xs text-accent-text hover:underline flex items-center gap-1.5 font-medium"
           >
-            <Chrome size={12} />
-            <span>View on GitHub</span>
-            <ExternalLink size={10} />
+            <Globe size={14} strokeWidth={1.5} />
+            <span>View repository</span>
+            <ExternalLink size={12} strokeWidth={1.5} />
           </a>
           <button
+            type="button"
             onClick={onClose}
-            className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+            className="h-8 px-3 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary text-xs font-medium rounded-lg transition-colors duration-150 cursor-pointer"
           >
             Close
           </button>
@@ -177,4 +174,3 @@ export const MobileSetupModal: React.FC<MobileSetupModalProps> = ({
     </div>
   );
 };
-

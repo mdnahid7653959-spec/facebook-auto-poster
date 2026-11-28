@@ -2,13 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { LogEntry, LogLevel } from '../../types/log';
 import { Card } from '../common/Card';
 import { Button } from '../common/Button';
-import { Badge } from '../common/Badge';
 import { ConfirmModal } from '../common/ConfirmModal';
 import {
   Download,
   Trash2,
   Search,
-  Filter,
   Terminal,
   RefreshCw,
 } from 'lucide-react';
@@ -32,7 +30,6 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({
   const [levelFilter, setLevelFilter] = useState<string>('ALL');
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
 
-  // Filtered logs
   const filteredLogs = useMemo(() => {
     return logs.filter(entry => {
       const matchesSearch =
@@ -55,54 +52,35 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<RefreshCw size={14} />}
-            onClick={onRefreshLogs}
-          >
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" icon={<RefreshCw size={14} strokeWidth={1.5} />} onClick={onRefreshLogs}>
             Refresh
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<Download size={14} />}
-            onClick={handleExportLogs}
-            disabled={logs.length === 0}
-          >
+          <Button variant="outline" size="sm" icon={<Download size={14} strokeWidth={1.5} />} onClick={handleExportLogs} disabled={logs.length === 0}>
             Export JSON
           </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            icon={<Trash2 size={14} />}
-            onClick={() => setIsConfirmClearOpen(true)}
-            disabled={logs.length === 0}
-          >
-            Clear Logs
+          <Button variant="danger" size="sm" icon={<Trash2 size={14} strokeWidth={1.5} />} onClick={() => setIsConfirmClearOpen(true)} disabled={logs.length === 0}>
+            Clear logs
           </Button>
         </div>
 
-        <div className="text-xs text-slate-400">
-          Showing <span className="text-white font-bold">{filteredLogs.length}</span> of{' '}
-          <span className="text-white font-bold">{logs.length}</span> log entries
+        <div className="text-xs text-ink-secondary tabular-nums">
+          Showing <span className="text-ink-primary font-medium">{filteredLogs.length}</span> of{' '}
+          <span className="text-ink-primary font-medium">{logs.length}</span> entries
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <Card className="p-3">
+      <Card bodyClassName="p-4">
         <div className="flex flex-col sm:flex-row items-center gap-3">
           <div className="relative flex-1 w-full">
-            <Search size={14} className="absolute left-3 top-3 text-slate-500" />
+            <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
-              placeholder="Search logs by message or source..."
+              placeholder="Search logs"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg pl-9 pr-3 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
             />
           </div>
 
@@ -110,70 +88,63 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({
             <select
               value={levelFilter}
               onChange={e => setLevelFilter(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 bg-surface-bg border border-hairline rounded-lg px-3 text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
             >
-              <option value="ALL">All Levels</option>
-              <option value="INFO">INFO</option>
-              <option value="SUCCESS">SUCCESS</option>
-              <option value="WARNING">WARNING</option>
-              <option value="ERROR">ERROR</option>
+              <option value="ALL">All levels</option>
+              <option value="INFO">Info</option>
+              <option value="SUCCESS">Success</option>
+              <option value="WARNING">Warning</option>
+              <option value="ERROR">Error</option>
             </select>
           </div>
         </div>
       </Card>
 
-      {/* Terminal-style Log Console */}
-      <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800/80 text-slate-400 text-[11px]">
-          <div className="flex items-center gap-2">
-            <Terminal size={14} className="text-indigo-400" />
-            <span className="font-bold text-slate-200">System Activity Stream</span>
+      <div className="bg-surface-deep border border-hairline rounded-xl p-4 font-mono text-xs overflow-hidden">
+        <div className="flex items-center justify-between pb-3 mb-3 border-b border-hairline text-ink-secondary text-xs">
+          <div className="flex items-center gap-2 font-sans">
+            <Terminal size={14} strokeWidth={1.5} className="text-ink-muted" />
+            <span className="font-medium text-ink-primary">System activity stream</span>
           </div>
-          <span className="text-slate-500">Auto-persisted to Chrome Storage</span>
+          <span className="text-[11px] font-sans text-ink-muted">Persisted to Chrome storage</span>
         </div>
 
         {filteredLogs.length === 0 ? (
-          <div className="text-center py-16 text-slate-600">
-            No activity logs found. As background actions and queue events occur, they will stream here.
+          <div className="text-center py-14 text-ink-muted font-sans">
+            No activity logs recorded yet
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-2">
+          <div className="space-y-1 max-h-[520px] overflow-y-auto pr-2">
             {filteredLogs.map(entry => {
               const levelColors: Record<LogLevel, string> = {
-                INFO: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
-                SUCCESS: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-                WARNING: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-                ERROR: 'text-red-400 bg-red-500/10 border-red-500/20',
+                INFO: 'text-accent-text bg-accent/15 border-accent-soft/30',
+                SUCCESS: 'text-semantic-positive bg-semantic-positive/10 border-semantic-positive/25',
+                WARNING: 'text-semantic-warning bg-semantic-warning/10 border-semantic-warning/25',
+                ERROR: 'text-semantic-negative bg-semantic-negative/10 border-semantic-negative/25',
               };
 
               return (
                 <div
                   key={entry.id}
-                  className="flex items-start gap-3 p-2 rounded hover:bg-slate-900/60 transition group text-[11px]"
+                  className="flex items-start gap-3 p-2 rounded-lg hover:bg-surface-card transition-colors duration-150 text-[11px]"
                 >
-                  <span className="text-slate-500 flex-shrink-0 font-normal">
+                  <span className="text-ink-muted flex-shrink-0 tabular-nums">
                     {formatTime(entry.timestamp)}
                   </span>
 
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border flex-shrink-0 uppercase ${
-                      levelColors[entry.level]
-                    }`}
-                  >
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium border flex-shrink-0 ${levelColors[entry.level]}`}>
                     {entry.level}
                   </span>
 
-                  <span className="text-slate-400 text-[10px] uppercase font-bold flex-shrink-0">
+                  <span className="text-ink-secondary text-[11px] flex-shrink-0">
                     [{entry.source}]
                   </span>
 
-                  <span className="text-slate-200 flex-1 leading-relaxed break-words">
+                  <span className="text-ink-primary flex-1 leading-relaxed break-words font-sans text-xs">
                     {entry.message}
                     {entry.details && (
-                      <span className="block text-[10px] text-slate-400 mt-0.5 bg-slate-900 p-1.5 rounded border border-slate-800">
-                        {typeof entry.details === 'string'
-                          ? entry.details
-                          : JSON.stringify(entry.details)}
+                      <span className="block font-mono text-[11px] text-ink-secondary mt-1 bg-surface-card p-2 rounded border border-hairline">
+                        {typeof entry.details === 'string' ? entry.details : JSON.stringify(entry.details)}
                       </span>
                     )}
                   </span>
@@ -184,7 +155,6 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({
         )}
       </div>
 
-      {/* Clear Confirmation Modal */}
       <ConfirmModal
         isOpen={isConfirmClearOpen}
         onClose={() => setIsConfirmClearOpen(false)}
@@ -193,9 +163,9 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({
           toast.info('Activity logs cleared');
           setIsConfirmClearOpen(false);
         }}
-        title="Clear Activity Logs"
-        message="Are you sure you want to clear all activity logs?"
-        confirmLabel="Clear Logs"
+        title="Clear activity logs"
+        message="Remove all stored activity log entries?"
+        confirmLabel="Clear logs"
       />
     </div>
   );

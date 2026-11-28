@@ -2,14 +2,10 @@ import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import {
-  Sparkles,
-  Users,
-  PenSquare,
-  ListOrdered,
   CheckCircle2,
-  ExternalLink,
   ChevronRight,
   ChevronLeft,
+  Compass,
 } from 'lucide-react';
 
 interface OnboardingModalProps {
@@ -27,75 +23,89 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const steps = [
     {
-      title: 'Welcome to AI Group Poster',
-      subtitle: 'The compliant, human-in-the-loop Facebook posting workflow assistant.',
+      title: 'Workflow overview',
+      subtitle: 'Human-controlled posting across your Facebook groups',
       content: (
-        <div className="space-y-3 text-xs text-slate-300">
+        <div className="space-y-3 text-xs text-ink-secondary leading-5">
           <p>
-            This extension is engineered to help sellers, marketers, and businesses streamline Facebook Group postings without risking account flags or triggering bot detections.
+            AI Group Poster helps sellers and community managers organize target groups, prepare formatted posts, and publish sequentially with manual review at every step.
           </p>
-          <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 rounded-xl space-y-1">
-            <span className="font-bold block text-white">How it works:</span>
-            <p>1. Organize groups & prepare posts</p>
-            <p>2. Build an active queue</p>
-            <p>3. Review the in-page helper on Facebook</p>
-            <p>4. You review, confirm & post manually</p>
+          <div className="p-4 bg-surface-bg border border-hairline rounded-xl space-y-2">
+            <div className="font-medium text-ink-primary">Sequence</div>
+            <div className="grid grid-cols-1 gap-1.5 text-ink-secondary">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">01</span>
+                <span>Sync joined groups or import links</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">02</span>
+                <span>Compose caption, media, and listing fields</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">03</span>
+                <span>Start the queue to open each group in order</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-accent-text tabular-nums">04</span>
+                <span>Review the Facebook post and confirm completion</span>
+              </div>
+            </div>
           </div>
         </div>
       ),
     },
     {
-      title: '1. Add your Facebook Groups',
-      subtitle: 'Save target groups once and reuse them for multiple campaigns.',
+      title: 'Add your Facebook groups',
+      subtitle: 'Sync from your active session or import in bulk',
       content: (
-        <div className="space-y-3 text-xs text-slate-300">
+        <div className="space-y-3 text-xs text-ink-secondary leading-5">
           <p>
-            Navigate to the <strong>Groups</strong> tab to add groups individually, in bulk, or by importing a CSV file.
+            Open the <strong className="font-medium text-ink-primary">My groups</strong> tab to scan joined groups from Facebook, paste multiple URLs, or import a CSV file.
           </p>
           <p>
-            The extension automatically validates group URLs, extracts group slugs, and checks for duplicates so you never post twice to the same group by mistake.
+            Each URL is normalized and checked for duplicates by group ID or slug so the same group is never queued twice.
           </p>
         </div>
       ),
     },
     {
-      title: '2. Create Your Post & Templates',
-      subtitle: 'Save post information, multiple images, and dynamic templates.',
+      title: 'Compose your post and templates',
+      subtitle: 'Reusable placeholders, formatting tools, and media',
       content: (
-        <div className="space-y-3 text-xs text-slate-300">
+        <div className="space-y-3 text-xs text-ink-secondary leading-5">
           <p>
-            In the <strong>Post Composer</strong>, add product titles, pricing, features, location, and multiple images.
+            In <strong className="font-medium text-ink-primary">Create post</strong>, attach photos or videos, apply bold, lists, or dividers, and inspect the live Facebook preview before queuing.
           </p>
           <p>
-            Templates dynamically substitute tags like <code>{'{product_name}'}</code> and <code>{'{price}'}</code> so your formatting stays consistent across every community.
+            Templates substitute variables such as <code className="px-1.5 py-0.5 rounded bg-surface-bg border border-hairline font-mono text-[11px] text-ink-primary">{'{product_name}'}</code> and <code className="px-1.5 py-0.5 rounded bg-surface-bg border border-hairline font-mono text-[11px] text-ink-primary">{'{price}'}</code> across campaigns.
           </p>
         </div>
       ),
     },
     {
-      title: '3. Generate High-Converting AI Captions',
-      subtitle: 'OpenAI, Google Gemini, or Custom API assistance.',
+      title: 'Draft captions with AI writer',
+      subtitle: 'Supports OpenAI, Google Gemini, or a custom endpoint',
       content: (
-        <div className="space-y-3 text-xs text-slate-300">
+        <div className="space-y-3 text-xs text-ink-secondary leading-5">
           <p>
-            Use the <strong>AI Writer</strong> to create captions in Bangla, Banglish, or English with tailored marketplace styles.
+            Use <strong className="font-medium text-ink-primary">AI writer</strong> to draft marketplace copy in Bangla, Banglish, or English using your own API key stored locally.
           </p>
           <p>
-            Use one-click tools to <em>Shorten</em>, <em>Expand</em>, <em>Make Professional</em>, or <em>Translate</em> in seconds.
+            Refine existing drafts with Shorten, Expand, Make natural, or Translate controls without leaving the workspace.
           </p>
         </div>
       ),
     },
     {
-      title: '4. The In-Page Facebook Helper Dock',
-      subtitle: 'Seamless copy tools directly on Facebook Group pages.',
+      title: 'In-page Facebook helper dock',
+      subtitle: 'Review and dispatch directly inside each group tab',
       content: (
-        <div className="space-y-3 text-xs text-slate-300">
+        <div className="space-y-3 text-xs text-ink-secondary leading-5">
           <p>
-            When a target Facebook group opens, our non-intrusive floating helper appears at the bottom right.
+            When a queued group opens, a compact helper dock appears in the bottom-right corner with wrong-group verification and one-click copy or paste controls.
           </p>
           <p>
-            Click <strong>Copy Full Post</strong>, paste into Facebook, attach your photos, and click <strong>Mark as Posted</strong>. The extension automatically records history and paces the next queue item!
+            After reviewing the post in Facebook, confirm <strong className="font-medium text-ink-primary">Mark posted</strong> to log the entry and advance to the next group.
           </p>
         </div>
       ),
@@ -115,38 +125,36 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div className="space-y-6">
         {currentStep.content}
 
-        {/* Step indicators */}
         <div className="flex items-center justify-center gap-1.5">
           {steps.map((_, i) => (
             <div
               key={i}
-              className={`h-1.5 rounded-full transition-all ${
-                i === step ? 'w-6 bg-indigo-500' : 'w-2 bg-slate-800'
+              className={`h-1 rounded-full transition-[width,background-color] duration-150 ${
+                i === step ? 'w-6 bg-accent-soft' : 'w-2 bg-surface-raised'
               }`}
             />
           ))}
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div className="flex items-center justify-between pt-4 border-t border-hairline">
           <div>
             {step === 0 ? (
               <Button
                 variant="outline"
                 size="sm"
-                icon={<Sparkles size={13} className="text-amber-400" />}
+                icon={<Compass size={14} strokeWidth={1.5} />}
                 onClick={() => {
                   onLoadDemoData();
                   onClose();
                 }}
               >
-                Load Demo Data
+                Go to groups
               </Button>
             ) : (
               <Button
                 variant="ghost"
                 size="sm"
-                icon={<ChevronLeft size={14} />}
+                icon={<ChevronLeft size={14} strokeWidth={1.5} />}
                 onClick={() => setStep(prev => Math.max(0, prev - 1))}
               >
                 Back
@@ -159,19 +167,19 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <Button
                 variant="primary"
                 size="sm"
-                icon={<ChevronRight size={14} />}
+                icon={<ChevronRight size={14} strokeWidth={1.5} />}
                 onClick={() => setStep(prev => prev + 1)}
               >
                 Next
               </Button>
             ) : (
               <Button
-                variant="success"
+                variant="accent"
                 size="sm"
-                icon={<CheckCircle2 size={14} />}
+                icon={<CheckCircle2 size={14} strokeWidth={1.5} />}
                 onClick={onClose}
               >
-                Get Started
+                Finish
               </Button>
             )}
           </div>

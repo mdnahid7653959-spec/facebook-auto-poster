@@ -1,8 +1,7 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Group } from '../../types/group';
 import {
   Users,
-  Link as LinkIcon,
   RefreshCw,
   Search,
   Check,
@@ -25,7 +24,6 @@ import {
   resetAllGroupSelections,
 } from '../../services/storage/chrome-storage';
 import { useToast } from '../common/Toast';
-import { validateFacebookGroupUrl } from '../../utils/validators';
 import { generateId, matchesGroupSearch } from '../../utils/helpers';
 import { UpdateModal } from '../common/UpdateModal';
 import {
@@ -65,6 +63,7 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
   useEffect(() => {
     setVisibleLimit(60);
   }, [searchTerm]);
+
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [foundCount, setFoundCount] = useState<number>(0);
@@ -72,12 +71,10 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
   const [importCategory, setImportCategory] = useState('Imported');
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
 
-  // Multi-account management
   const [availableAccounts, setAvailableAccounts] = useState<Array<{ key: string; name: string; count: number }>>([]);
   const [selectedAccountFilter, setSelectedAccountFilter] = useState<string>('all');
   const [modalGroups, setModalGroups] = useState<Group[]>(groups);
 
-  // Sync initial groups and accounts when modal opens or groups change
   useEffect(() => {
     if (isOpen) {
       getAvailableAccountsList().then(list => setAvailableAccounts(list));
@@ -91,11 +88,9 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     }
   }, [isOpen, groups]);
 
-  // Only initialize selection once when modal opens (never auto-select all groups!)
   useEffect(() => {
     if (isOpen && !hasInitializedSelection.current) {
       hasInitializedSelection.current = true;
-      // Only keep initialSelectedIds if it was an explicit small user selection (<= 100)
       if (initialSelectedIds && initialSelectedIds.length > 0 && initialSelectedIds.length <= 100) {
         setSelectedIdsOrder(initialSelectedIds);
       } else {
@@ -105,7 +100,7 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     if (!isOpen) {
       hasInitializedSelection.current = false;
     }
-  }, [isOpen]);
+  }, [isOpen, initialSelectedIds]);
 
   const handleAccountFilterChange = async (key: string) => {
     setSelectedAccountFilter(key);
@@ -125,10 +120,9 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     }
     setModalGroups(res.totalGroups);
     setSelectedAccountFilter('all');
-    toast.success(`🎉 Merged ${res.mergedCount} groups from all accounts!`);
+    toast.success(`Merged ${res.mergedCount} groups from all accounts`);
   };
 
-  // Load initial discovery progress & last synced time
   useEffect(() => {
     getDiscoveryProgress().then(dp => {
       if (dp.state === 'DISCOVERING') {
@@ -164,7 +158,6 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Trigger Facebook Group Discovery
   const handleStartSync = () => {
     setIsSyncing(true);
     setFoundCount(0);
@@ -177,13 +170,12 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
           toast.error(`Sync error: ${chrome.runtime.lastError.message}`);
         } else if (response?.success) {
           const count = response.progress?.foundCount || response.progress?.groups?.length || 0;
-          toast.success(`Successfully synced ${count} Facebook groups!`);
+          toast.success(`Synced ${count} Facebook groups`);
         } else if (response && !response.success) {
-          toast.warning(response.error || 'Failed to sync Facebook groups. Please ensure Facebook is open.');
+          toast.warning(response.error || 'Ensure Facebook is open and signed in');
         }
       });
     } else {
-      // Mock for development
       setTimeout(() => {
         setIsSyncing(false);
         setLastSyncedAt(Date.now());
@@ -200,16 +192,17 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     toast.info('Sync cancelled');
   };
 
-  // Toggle selection with order preservation
   const handleToggleSelect = (groupId: string) => {
     setSelectedIdsOrder(prev => {
       if (prev.includes(groupId)) {
         return prev.filter(id => id !== groupId);
-      } else {
-        return [...prev, groupId];
       }
+      return [...prev, groupId];
     });
   };
+
+  const filteredGroups = modalGroups.filter(g => matchesGroupSearch(g, searchTerm));
+  const selectedCount = selectedIdsOrder.length;
 
   const handleSelectAll = () => {
     const allFilteredIds = filteredGroups.map(g => g.id);
@@ -227,13 +220,12 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
       const unselected = modalGroups.map(g => ({ ...g, selected: false }));
       await onSaveGroups(unselected);
     }
-    toast.info('Cleared selection (0 selected)');
+    toast.info('Selection cleared');
   };
 
-  // Quick / custom select batch of groups from current filtered list
   const handleSelectBatch = (count: number, append: boolean = false) => {
     if (isNaN(count) || count <= 0) {
-      toast.warning('Please enter a valid number of groups');
+      toast.warning('Enter a valid group count');
       return;
     }
     const num = Math.min(count, filteredGroups.length);
@@ -241,9 +233,7 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
       toast.warning('No groups match current search');
       return;
     }
-    const targetGroups = filteredGroups.slice(0, num);
-    const ids = targetGroups.map(g => g.id);
-
+    const ids = filteredGroups.slice(0, num).map(g => g.id);
     if (append) {
       setSelectedIdsOrder(prev => Array.from(new Set([...prev, ...ids])));
     } else {
@@ -252,12 +242,6 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     toast.success(`Selected ${ids.length} groups`);
   };
 
-  // Filter groups
-  const filteredGroups = modalGroups.filter(g => matchesGroupSearch(g, searchTerm));
-
-  const selectedCount = selectedIdsOrder.length;
-
-  // Confirm selection
   const handleConfirm = async () => {
     const orderedGroups: Group[] = [];
     selectedIdsOrder.forEach(id => {
@@ -265,7 +249,6 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
       if (found) orderedGroups.push(found);
     });
 
-    // Update 'selected' state in storage if save handler provided
     if (onSaveGroups) {
       const updated = modalGroups.map(g => ({
         ...g,
@@ -278,13 +261,12 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     onClose();
   };
 
-  // Save current selection as a named preset
   const handleSaveAsList = async () => {
     if (selectedCount === 0) {
-      toast.warning('Please select at least one group first.');
+      toast.warning('Select at least one group first');
       return;
     }
-    const name = window.prompt('Enter a name for this group list preset:', 'My Target Groups');
+    const name = window.prompt('Enter a name for this group preset:', 'Target groups');
     if (!name || !name.trim()) return;
 
     try {
@@ -299,30 +281,29 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
             createdAt: Date.now(),
           });
           chrome.storage.local.set({ [key]: lists }, () => {
-            toast.success(`Saved list "${name.trim()}" with ${selectedCount} groups!`);
+            toast.success(`Saved list "${name.trim()}" (${selectedCount} groups)`);
           });
         });
       } else {
-        toast.success(`Saved list "${name.trim()}" with ${selectedCount} groups!`);
+        toast.success(`Saved list "${name.trim()}" (${selectedCount} groups)`);
       }
     } catch {
-      toast.success('List saved successfully');
+      toast.success('List saved');
     }
   };
 
-  // Import links handler using robust bulk parser
   const handleImportLinks = async () => {
     if (!importText.trim()) {
-      toast.warning('Please enter Facebook group links or JSON.');
+      toast.warning('Enter Facebook group links or JSON');
       return;
     }
 
     const summary = parseBulkGroupText(importText, groups, importCategory, 'PUBLIC', true);
     if (summary.groupsToCreate.length === 0 && summary.groupsToUpdate.length === 0) {
       if (summary.duplicateItems.length > 0) {
-        toast.info(`All ${summary.duplicateItems.length} group(s) already exist with identical details.`);
+        toast.info(`All ${summary.duplicateItems.length} groups already exist`);
       } else {
-        toast.warning('No valid Facebook groups or IDs could be found in the pasted text/JSON.');
+        toast.warning('No valid Facebook groups found in pasted text');
       }
       return;
     }
@@ -334,7 +315,6 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
       await setGroups(updated);
     }
 
-    // Select all newly created and updated groups
     const affectedIds = [
       ...summary.groupsToCreate.map(g => g.id),
       ...summary.groupsToUpdate.map(g => g.id),
@@ -342,11 +322,11 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
     setSelectedIdsOrder(prev => [...affectedIds, ...prev.filter(id => !affectedIds.includes(id))]);
 
     if (summary.groupsToCreate.length > 0 && summary.groupsToUpdate.length > 0) {
-      toast.success(`✨ Added ${summary.groupsToCreate.length} new group(s) & updated ${summary.groupsToUpdate.length} existing!`);
+      toast.success(`Added ${summary.groupsToCreate.length} and updated ${summary.groupsToUpdate.length} groups`);
     } else if (summary.groupsToCreate.length > 0) {
-      toast.success(`✨ Imported and added ${summary.groupsToCreate.length} group(s)!`);
+      toast.success(`Imported ${summary.groupsToCreate.length} groups`);
     } else {
-      toast.success(`✨ Updated ${summary.groupsToUpdate.length} existing group(s) with new details!`);
+      toast.success(`Updated ${summary.groupsToUpdate.length} groups`);
     }
 
     setImportText('');
@@ -355,134 +335,127 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
 
   const formattedLastSynced = lastSyncedAt
     ? new Date(lastSyncedAt).toLocaleString('en-US', {
-        month: 'numeric',
+        month: 'short',
         day: 'numeric',
-        year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        second: '2-digit',
         hour12: true,
       })
     : null;
 
   return (
-    <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/60 backdrop-blur-xs animate-fadeIn p-4">
-      {/* Main Select Groups Card - matching reference screenshot layout */}
-      <div className="w-full max-w-[420px] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
-        
+    <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4 animate-fadeIn">
+      <div className="w-full max-w-[420px] bg-surface-card text-ink-primary rounded-2xl shadow-panel border border-hairline-strong overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-hairline">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Select Groups
+            <h2 className="text-base font-medium text-ink-primary">
+              Select groups
             </h2>
             <button
+              type="button"
               onClick={() => setIsUpdateModalOpen(true)}
-              className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/90 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all shadow-xs active:scale-95"
-              title="GitHub Update & Extension Reload"
+              className="h-6 flex items-center gap-1 px-2 text-[11px] font-medium rounded-md border border-hairline bg-surface-raised text-ink-secondary hover:text-ink-primary transition-colors duration-150"
+              title="Extension update and reload"
             >
-              <RefreshCw size={10} className="text-indigo-500" />
+              <RefreshCw size={11} strokeWidth={1.5} />
               <span>Update</span>
             </button>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Close selector"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Tabs Bar */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 px-4">
+        <div className="flex border-b border-hairline px-4">
           <button
+            type="button"
             onClick={() => setActiveTab('my-groups')}
-            className={`flex-1 py-3 text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
+            className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-2 border-b-2 transition-colors duration-150 ${
               activeTab === 'my-groups'
-                ? 'border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
             }`}
           >
-            <Users size={16} />
-            <span>My Groups</span>
-            <span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+            <Users size={14} strokeWidth={1.5} />
+            <span>My groups</span>
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
               {modalGroups.length}
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('import-links')}
-            className={`flex-1 py-3 text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
+            className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-2 border-b-2 transition-colors duration-150 ${
               activeTab === 'import-links'
-                ? 'border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
             }`}
           >
-            <ListPlus size={16} />
-            <span>Bulk Add (10/20+)</span>
+            <ListPlus size={14} strokeWidth={1.5} />
+            <span>Bulk import</span>
           </button>
         </div>
 
-        {/* Tab 1: My Groups */}
         {activeTab === 'my-groups' && (
           <div className="p-4 flex-1 overflow-y-auto space-y-3">
-            
-            {/* Joined Groups Stat Banner */}
-            <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50/90 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-100/90 dark:border-blue-900/40 rounded-xl">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <Users size={16} />
+            {/* Joined Groups Summary */}
+            <div className="flex items-center justify-between p-3 bg-surface-bg border border-hairline rounded-xl">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ink-primary truncate tabular-nums">
+                  {modalGroups.length} saved groups
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 truncate">
-                    <span>{modalGroups.length} Facebook Groups Added</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 dark:text-slate-500">
-                    {formattedLastSynced ? `Last synced: ${formattedLastSynced}` : 'Ready for auto-posting'}
-                  </div>
+                <div className="text-[11px] text-ink-muted mt-0.5">
+                  {formattedLastSynced ? `Last synced ${formattedLastSynced}` : 'Ready for sequential queue'}
                 </div>
               </div>
-              <div className="text-right flex-shrink-0 pl-2">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
+              <span
+                className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-md border flex-shrink-0 ${
                   selectedCount > 0
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                }`}>
-                  {selectedCount} Selected
-                </span>
-              </div>
+                    ? 'bg-accent/15 text-accent-text border-accent-soft/30'
+                    : 'bg-surface-raised text-ink-muted border-hairline'
+                }`}
+              >
+                {selectedCount} selected
+              </span>
             </div>
 
-            {/* Multi-Account Selector Bar (When groups from other IDs exist) */}
+            {/* Multi-Account Selector Bar */}
             {availableAccounts.length > 1 && (
-              <div className="flex items-center justify-between p-2.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs gap-2">
+              <div className="flex items-center justify-between p-2.5 bg-surface-bg border border-hairline rounded-xl text-xs gap-2">
                 <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
-                  <Globe size={14} className="text-blue-500 flex-shrink-0" />
-                  <span className="font-semibold text-slate-500 dark:text-slate-400 flex-shrink-0">ID:</span>
+                  <Globe size={14} strokeWidth={1.5} className="text-ink-muted flex-shrink-0" />
                   <button
                     type="button"
                     onClick={() => handleAccountFilterChange('all')}
-                    className={`px-2 py-0.5 rounded-lg font-bold transition-all ${
+                    className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors duration-150 ${
                       selectedAccountFilter === 'all'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                        ? 'bg-accent text-white'
+                        : 'bg-surface-raised text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
-                    🌐 All Accounts ({modalGroups.length})
+                    All ({modalGroups.length})
                   </button>
                   {availableAccounts.map(acc => (
                     <button
                       key={acc.key}
                       type="button"
                       onClick={() => handleAccountFilterChange(acc.key)}
-                      className={`px-2 py-0.5 rounded-lg font-bold transition-all truncate max-w-[140px] ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors duration-150 truncate max-w-[130px] ${
                         selectedAccountFilter === acc.key
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                          ? 'bg-accent text-white'
+                          : 'bg-surface-raised text-ink-secondary hover:text-ink-primary'
                       }`}
                       title={acc.name}
                     >
-                      👤 {acc.name} ({acc.count})
+                      {acc.name} ({acc.count})
                     </button>
                   ))}
                 </div>
@@ -490,165 +463,109 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleMergeAllAccounts}
-                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-colors flex items-center gap-1 shadow-sm text-[11px] flex-shrink-0"
-                  title="Merge groups from all IDs into a single list"
+                  className="px-2.5 py-1 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium rounded-md transition-colors duration-150 flex items-center gap-1 text-[11px] flex-shrink-0"
                 >
-                  <Layers size={12} />
-                  <span>Merge All</span>
+                  <Layers size={12} strokeWidth={1.5} />
+                  <span>Merge</span>
                 </button>
               </div>
             )}
 
-            {/* Sync from Facebook Blue Button */}
+            {/* Sync Button */}
             <button
+              type="button"
               onClick={isSyncing ? handleCancelSync : handleStartSync}
-              className={`w-full py-2.5 px-4 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-sm transition-all ${
-                isSyncing
-                  ? 'bg-blue-600 hover:bg-blue-700 opacity-90'
-                  : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
-              }`}
+              className="w-full h-9 px-4 rounded-lg font-medium text-xs text-white bg-accent hover:bg-accent-hover flex items-center justify-center gap-2 transition-colors duration-150"
             >
-              <RefreshCw size={15} className={isSyncing ? 'animate-spin' : ''} />
-              <span>{isSyncing ? 'Syncing...' : 'Sync from Facebook'}</span>
+              <RefreshCw size={14} strokeWidth={1.5} className={isSyncing ? 'animate-spin' : ''} />
+              <span>{isSyncing ? 'Cancel sync' : 'Sync from Facebook'}</span>
             </button>
 
-            {/* Syncing Progress Card */}
             {isSyncing && (
-              <div className="space-y-2 animate-fadeIn">
-                {/* Notice Box */}
-                <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 rounded-xl text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-                  A small Facebook window opened. Keep it visible and don't close it. We'll scroll your groups automatically and close the window when sync finishes.
-                </div>
-
-                {/* Progress Bar & Counter */}
-                <div className="space-y-1">
-                  <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-blue-600 h-full rounded-full animate-pulse w-full" />
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-blue-600 dark:text-blue-400 font-medium">
-                    <span>Scanning groups... Found {foundCount} in this scan</span>
-                    <span>Total Saved: {modalGroups.length}</span>
-                  </div>
-                </div>
-
-                <div className="text-left">
-                  <button
-                    onClick={handleCancelSync}
-                    className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:underline"
-                  >
-                    Cancel sync
-                  </button>
+              <div className="space-y-2 p-3 bg-surface-bg border border-hairline rounded-xl animate-fadeIn">
+                <p className="text-xs text-ink-secondary leading-5">
+                  Scanning joined groups in the Facebook window. Keep it open until discovery completes.
+                </p>
+                <div className="flex items-center justify-between text-[11px] font-mono text-ink-muted tabular-nums">
+                  <span>Found {foundCount}</span>
+                  <span>Saved {modalGroups.length}</span>
                 </div>
               </div>
             )}
 
-            {/* Last Synced Meta (when not syncing) */}
-            {!isSyncing && formattedLastSynced && (
-              <div className="text-center text-[11px] text-slate-400 dark:text-slate-500">
-                Last synced: {formattedLastSynced}
-              </div>
-            )}
-
-            {/* Empty state when 0 groups and not syncing */}
             {modalGroups.length === 0 && !isSyncing ? (
-              <div className="py-12 px-4 text-center space-y-3">
-                <div className="w-14 h-14 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                  <Users size={28} />
-                </div>
-                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  No groups synced yet
-                </div>
-                <div className="text-xs text-slate-400">
-                  Click "Sync from Facebook" to start
-                </div>
+              <div className="py-10 px-4 text-center space-y-2">
+                <Users size={24} strokeWidth={1.5} className="mx-auto text-ink-muted" />
+                <div className="text-xs font-medium text-ink-primary">No groups synced</div>
+                <div className="text-xs text-ink-muted">Sync from Facebook or use Bulk import</div>
               </div>
             ) : (
               <>
-                {/* Search Bar with Clear Button */}
+                {/* Search Bar */}
                 <div className="relative">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
                   <input
                     type="text"
-                    placeholder="Search groups by name or ID..."
+                    placeholder="Search groups"
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-7 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    className="w-full h-9 pl-9 pr-8 bg-surface-bg border border-hairline rounded-lg text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft"
                   />
                   {searchTerm && (
                     <button
+                      type="button"
                       onClick={() => setSearchTerm('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded"
-                      title="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary p-0.5 rounded"
+                      aria-label="Clear search"
                     >
-                      <X size={14} />
+                      <X size={14} strokeWidth={1.5} />
                     </button>
                   )}
                 </div>
 
-                {/* Filter info & One-Click Selection for Search Results */}
                 {searchTerm.trim() && (
-                  <div className="flex items-center justify-between px-3 py-1.5 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 rounded-xl text-xs animate-fadeIn">
-                    <span className="text-blue-700 dark:text-blue-300 font-medium truncate">
-                      Found <strong>{filteredGroups.length}</strong> matching groups
+                  <div className="flex items-center justify-between px-3 py-2 bg-surface-bg border border-hairline rounded-lg text-xs">
+                    <span className="text-ink-secondary tabular-nums">
+                      {filteredGroups.length} matches
                     </span>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-1.5">
                       <button
+                        type="button"
                         onClick={() => handleSelectBatch(filteredGroups.length, false)}
-                        className="px-2 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] transition-colors"
-                        title="Select all matching groups"
+                        className="px-2 py-0.5 bg-accent text-white rounded text-[11px] font-medium"
                       >
-                        Select All ({filteredGroups.length})
+                        Select all
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleSelectBatch(filteredGroups.length, true)}
-                        className="px-2 py-0.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded font-bold text-[11px] transition-colors"
-                        title="Add matching groups to existing selection"
+                        className="px-2 py-0.5 bg-surface-raised border border-hairline text-ink-secondary rounded text-[11px] font-medium"
                       >
-                        + Add All
+                        + Add all
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* Controls Row: Quick Batch & Custom Count Selection */}
-                <div className="space-y-1.5 pt-0.5">
+                {/* Quick Batch & Custom Count */}
+                <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 font-medium text-blue-600 dark:text-blue-400">
-                      <button onClick={handleSelectAll} className="hover:underline font-bold" title="Select all groups">
-                        All
-                      </button>
-                      <span className="text-slate-300 dark:text-slate-700">|</span>
-                      <button onClick={() => handleSelectBatch(5)} className="hover:underline" title="Select first 5 groups">
-                        5
-                      </button>
-                      <span className="text-slate-300 dark:text-slate-700">|</span>
-                      <button onClick={() => handleSelectBatch(10)} className="hover:underline" title="Select first 10 groups">
-                        10
-                      </button>
-                      <span className="text-slate-300 dark:text-slate-700">|</span>
-                      <button onClick={() => handleSelectBatch(20)} className="hover:underline" title="Select first 20 groups">
-                        20
-                      </button>
-                      <span className="text-slate-300 dark:text-slate-700">|</span>
-                      <button onClick={() => handleSelectBatch(50)} className="hover:underline" title="Select first 50 groups">
-                        50
-                      </button>
-                      <span className="text-slate-300 dark:text-slate-700">|</span>
-                      <button onClick={handleClearAll} className="hover:underline text-rose-500 dark:text-rose-400 font-medium">
-                        Clear
-                      </button>
+                    <div className="flex items-center gap-2 text-accent-text font-medium">
+                      <button type="button" onClick={handleSelectAll} className="hover:underline">All</button>
+                      <button type="button" onClick={() => handleSelectBatch(5)} className="hover:underline tabular-nums">5</button>
+                      <button type="button" onClick={() => handleSelectBatch(10)} className="hover:underline tabular-nums">10</button>
+                      <button type="button" onClick={() => handleSelectBatch(20)} className="hover:underline tabular-nums">20</button>
+                      <button type="button" onClick={() => handleSelectBatch(50)} className="hover:underline tabular-nums">50</button>
+                      <button type="button" onClick={handleClearAll} className="hover:underline text-semantic-negative">Clear</button>
                     </div>
-
-                    <span className="text-slate-500 dark:text-slate-400 text-xs font-semibold">
-                      Selected {selectedCount}/{filteredGroups.length !== modalGroups.length ? `${filteredGroups.length} (${modalGroups.length} total)` : modalGroups.length}
+                    <span className="text-[11px] font-mono text-ink-muted tabular-nums">
+                      {selectedCount}/{filteredGroups.length}
                     </span>
                   </div>
 
-                  {/* Custom Number Selection Box */}
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/70 dark:border-slate-700/50 text-xs">
-                    <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
-                      <span>Select any:</span>
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-surface-bg rounded-lg border border-hairline text-xs">
+                    <div className="flex items-center gap-2 text-ink-secondary">
+                      <span>Count:</span>
                       <input
                         type="number"
                         min="1"
@@ -661,42 +578,34 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
                             if (!isNaN(count)) handleSelectBatch(count, false);
                           }
                         }}
-                        placeholder="Qty"
-                        className="w-16 px-2 py-0.5 text-center font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                        className="w-14 h-7 px-2 text-center font-mono text-ink-primary bg-surface-card border border-hairline rounded text-xs focus:outline-none focus:border-accent-soft tabular-nums"
                       />
-                      <span className="text-slate-400 text-[11px]">groups</span>
                     </div>
-
                     <div className="flex items-center gap-1.5">
                       <button
+                        type="button"
                         onClick={() => {
                           const count = parseInt(customBatchCount, 10);
                           if (!isNaN(count)) handleSelectBatch(count, false);
-                          else toast.warning('Please enter a number');
+                          else toast.warning('Enter a number');
                         }}
-                        className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow-xs transition-colors"
-                        title="Select first N groups from current list"
+                        className="h-7 px-2.5 bg-accent hover:bg-accent-hover text-white rounded-md font-medium text-[11px]"
                       >
                         Select
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           const count = parseInt(customBatchCount, 10);
                           if (!isNaN(count)) handleSelectBatch(count, true);
-                          else toast.warning('Please enter a number');
+                          else toast.warning('Enter a number');
                         }}
-                        className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded-lg font-bold text-xs transition-colors"
-                        title="Add first N groups to current selection"
+                        className="h-7 px-2.5 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary rounded-md font-medium text-[11px]"
                       >
                         + Add
                       </button>
                     </div>
                   </div>
-                </div>
-
-                {/* Selection order becomes posting order note */}
-                <div className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-                  Selection order becomes posting order.
                 </div>
 
                 {/* Scrollable Groups List */}
@@ -707,10 +616,10 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
                       setVisibleLimit(prev => Math.min(prev + 60, filteredGroups.length));
                     }
                   }}
-                  className="max-h-[260px] overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100 dark:divide-slate-800/60"
+                  className="max-h-[240px] overflow-y-auto border border-hairline rounded-xl bg-surface-bg divide-y divide-hairline"
                 >
                   {filteredGroups.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
+                    <div className="py-6 text-center text-xs text-ink-muted">
                       No groups match "{searchTerm}"
                     </div>
                   ) : (
@@ -723,61 +632,55 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
                           <div
                             key={group.id}
                             onClick={() => handleToggleSelect(group.id)}
-                            className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-colors ${
-                              isSelected
-                                ? 'bg-blue-50/60 dark:bg-blue-950/30'
-                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                            className={`flex items-center gap-3 px-3 py-2 cursor-pointer transition-colors duration-150 ${
+                              isSelected ? 'bg-accent/10' : 'hover:bg-surface-raised'
                             }`}
                           >
-                            {/* Checkbox */}
                             <div
-                              className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-colors ${
+                              className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-colors duration-150 ${
                                 isSelected
-                                  ? 'bg-blue-600 border-blue-600 text-white'
-                                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                                  ? 'bg-accent border-accent text-white'
+                                  : 'border-hairline-strong bg-surface-card'
                               }`}
                             >
-                              {isSelected && <Check size={11} strokeWidth={3} />}
+                              {isSelected && <Check size={11} strokeWidth={2.5} />}
                             </div>
 
-                            {/* Group Image */}
                             {group.imageUrl ? (
                               <img
                                 src={group.imageUrl}
                                 alt={group.name}
-                                className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0 bg-slate-100"
+                                className="w-7 h-7 rounded-md object-cover border border-hairline flex-shrink-0 bg-surface-card"
                                 onError={e => {
                                   (e.currentTarget as HTMLElement).style.display = 'none';
                                 }}
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs flex-shrink-0">
+                              <div className="w-7 h-7 rounded-md bg-surface-raised border border-hairline flex items-center justify-center font-medium text-ink-secondary text-[11px] flex-shrink-0">
                                 {group.name ? group.name.charAt(0).toUpperCase() : 'G'}
                               </div>
                             )}
 
-                            {/* Group Name & Order Badge */}
                             <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                              <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate" title={group.name}>
+                              <div className="text-xs text-ink-primary truncate" title={group.name}>
                                 {group.name}
                               </div>
                               {group.verified && (
-                                <CheckCircle2 size={13} className="text-emerald-500 flex-shrink-0" />
+                                <CheckCircle2 size={12} strokeWidth={1.5} className="text-semantic-positive flex-shrink-0" />
                               )}
                             </div>
 
-                            {/* Order Index if selected */}
                             {isSelected && (
-                              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-950 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                                #{orderIndex}
+                              <span className="font-mono text-[11px] text-accent-text tabular-nums flex-shrink-0">
+                                {String(orderIndex).padStart(2, '0')}
                               </span>
                             )}
                           </div>
                         );
                       })}
                       {visibleLimit < filteredGroups.length && (
-                        <div className="py-2 text-center text-[10px] text-slate-400 font-medium">
-                          Showing {visibleLimit} of {filteredGroups.length} groups (scroll to load more)
+                        <div className="py-2 text-center text-[11px] text-ink-muted tabular-nums">
+                          Showing {visibleLimit} of {filteredGroups.length}
                         </div>
                       )}
                     </>
@@ -788,114 +691,114 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Bulk Add (10/20+) */}
         {activeTab === 'import-links' && (
           <div className="p-4 flex-1 overflow-y-auto space-y-3">
-            {/* Presets Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setImportText(SAMPLE_10_GROUPS_TEXT)}
-                  className="px-2 py-0.5 text-[11px] font-semibold rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 transition-all active:scale-95"
+                  className="h-7 px-2 text-[11px] font-medium rounded-md bg-surface-raised hover:bg-surface-hover text-ink-primary border border-hairline"
                 >
-                  +10 Groups
+                  +10 sample
                 </button>
                 <button
                   type="button"
                   onClick={() => setImportText(SAMPLE_20_GROUPS_TEXT)}
-                  className="px-2 py-0.5 text-[11px] font-semibold rounded bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 transition-all active:scale-95"
+                  className="h-7 px-2 text-[11px] font-medium rounded-md bg-surface-raised hover:bg-surface-hover text-ink-primary border border-hairline"
                 >
-                  +20 Groups
+                  +20 sample
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const text = await navigator.clipboard.readText();
-                    if (text?.trim()) {
-                      setImportText(prev => (prev.trim() ? prev + '\n' + text.trim() : text.trim()));
-                      toast.success('Pasted from clipboard!');
-                    }
-                  } catch {
-                    toast.error('Could not access clipboard');
-                  }
-                }}
-                className="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 transition-all flex items-center gap-1"
-              >
-                <ClipboardPaste size={11} />
-                <span>Paste</span>
-              </button>
-
-              {groups.length > 0 && (
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={async () => {
-                    const json = exportGroupsToJson(groups);
-                    await navigator.clipboard.writeText(json);
-                    toast.success(`Copied JSON of ${groups.length} groups!`);
+                    try {
+                      const text = await navigator.clipboard.readText();
+                      if (text?.trim()) {
+                        setImportText(prev => (prev.trim() ? prev + '\n' + text.trim() : text.trim()));
+                        toast.success('Pasted from clipboard');
+                      }
+                    } catch {
+                      toast.error('Could not access clipboard');
+                    }
                   }}
-                  className="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 transition-all flex items-center gap-1 active:scale-95"
-                  title="Copy current groups as JSON"
+                  className="h-7 px-2 text-[11px] font-medium rounded-md bg-surface-raised hover:bg-surface-hover text-ink-secondary hover:text-ink-primary border border-hairline flex items-center gap-1"
                 >
-                  <Copy size={11} />
-                  <span>Copy JSON</span>
+                  <ClipboardPaste size={12} strokeWidth={1.5} />
+                  <span>Paste</span>
                 </button>
-              )}
+
+                {groups.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const json = exportGroupsToJson(groups);
+                      await navigator.clipboard.writeText(json);
+                      toast.success(`Copied JSON for ${groups.length} groups`);
+                    }}
+                    className="h-7 px-2 text-[11px] font-medium rounded-md bg-surface-raised hover:bg-surface-hover text-ink-secondary hover:text-ink-primary border border-hairline flex items-center gap-1"
+                  >
+                    <Copy size={12} strokeWidth={1.5} />
+                    <span>Copy JSON</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <textarea
               rows={7}
               value={importText}
               onChange={e => setImportText(e.target.value)}
-              placeholder="Paste Facebook group links, or paste JSON code from another device:&#10;https://www.facebook.com/groups/dhakasell/&#10;or [ { &quot;name&quot;: &quot;...&quot;, &quot;url&quot;: &quot;...&quot; } ]"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 font-mono resize-none leading-relaxed"
+              placeholder="Paste Facebook group links or JSON export"
+              className="w-full p-3 bg-surface-bg border border-hairline rounded-xl text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent-soft font-mono resize-none leading-relaxed"
             />
 
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 flex-shrink-0">Category:</span>
+              <span className="text-xs text-ink-secondary flex-shrink-0">Category:</span>
               <input
                 type="text"
                 value={importCategory}
                 onChange={e => setImportCategory(e.target.value)}
-                placeholder="Category name"
-                className="flex-1 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500"
+                placeholder="Category"
+                className="flex-1 h-8 px-2.5 bg-surface-bg border border-hairline rounded-lg text-xs text-ink-primary focus:outline-none focus:border-accent-soft"
               />
             </div>
 
             <button
+              type="button"
               onClick={handleImportLinks}
               disabled={!importText.trim()}
-              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-1.5"
+              className="w-full h-9 bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-xs font-medium rounded-lg transition-colors duration-150 flex items-center justify-center gap-1.5"
             >
-              <ListPlus size={14} />
-              <span>Bulk Import Groups</span>
+              <ListPlus size={14} strokeWidth={1.5} />
+              <span>Import groups</span>
             </button>
           </div>
         )}
 
         {/* Footer Actions */}
-        <div className="flex items-center gap-3 p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex items-center gap-2 p-4 border-t border-hairline bg-surface-deep/60">
           <button
+            type="button"
             onClick={handleSaveAsList}
-            className="flex-1 py-2.5 px-4 bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition-colors"
+            className="flex-1 h-9 px-4 bg-surface-raised hover:bg-surface-hover border border-hairline text-ink-primary font-medium text-xs rounded-lg transition-colors duration-150"
           >
-            Save as List
+            Save as list
           </button>
 
           <button
+            type="button"
             onClick={handleConfirm}
-            className="flex-1 py-2.5 px-4 bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs rounded-xl transition-colors shadow-sm"
+            className="flex-1 h-9 px-4 bg-accent hover:bg-accent-hover text-white font-medium text-xs rounded-lg transition-colors duration-150 tabular-nums"
           >
             Confirm ({selectedCount})
           </button>
         </div>
-
       </div>
 
-      {/* Extension Update Modal */}
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}

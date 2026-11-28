@@ -9,6 +9,8 @@ export interface CardProps {
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  bodyClassName?: string;
+  noPadding?: boolean;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -18,29 +20,33 @@ export const Card: React.FC<CardProps> = ({
   footer,
   children,
   className,
+  bodyClassName,
+  noPadding = false,
 }) => {
   return (
     <div
       className={twMerge(
         clsx(
-          'bg-slate-900/80 backdrop-blur border border-slate-800 rounded-xl overflow-hidden shadow-card transition-all',
+          'bg-surface-card border border-hairline rounded-xl overflow-hidden',
           className
         )
       )}
     >
       {(title || headerAction) && (
-        <div className="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between">
-          <div>
-            {title && <h3 className="text-base font-semibold text-slate-100">{title}</h3>}
-            {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+        <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            {title && <h3 className="text-sm font-medium text-ink-primary leading-5">{title}</h3>}
+            {subtitle && <p className="text-xs text-ink-muted mt-0.5 leading-4">{subtitle}</p>}
           </div>
-          {headerAction && <div className="flex items-center gap-2">{headerAction}</div>}
+          {headerAction && <div className="flex items-center gap-2 flex-shrink-0">{headerAction}</div>}
         </div>
       )}
 
-      <div className="p-6">{children}</div>
+      <div className={noPadding ? bodyClassName : twMerge(clsx('p-5', bodyClassName))}>{children}</div>
 
-      {footer && <div className="px-6 py-3 bg-slate-950/40 border-t border-slate-800/80">{footer}</div>}
+      {footer && (
+        <div className="px-5 py-3 bg-surface-deep/60 border-t border-hairline">{footer}</div>
+      )}
     </div>
   );
 };

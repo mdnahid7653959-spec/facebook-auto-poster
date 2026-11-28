@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '../common/Button';
-import { Play, Pause, ExternalLink, HelpCircle, Sparkles, RefreshCw } from 'lucide-react';
+import { Play, Pause, ExternalLink, HelpCircle, RefreshCw, Menu } from 'lucide-react';
 import { QueueState } from '../../types/queue';
 import { UpdateModal } from '../common/UpdateModal';
 
@@ -14,6 +14,7 @@ interface HeaderProps {
   onOpenOnboarding: () => void;
   onLoadDemoData: () => void;
   hasGroups: boolean;
+  onToggleMobileMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -24,97 +25,97 @@ export const Header: React.FC<HeaderProps> = ({
   onPauseQueue,
   onResumeQueue,
   onOpenOnboarding,
-  onLoadDemoData,
   hasGroups,
+  onToggleMobileMenu,
 }) => {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+
   return (
-    <header className="h-16 px-8 border-b border-slate-800 bg-slate-900/60 backdrop-blur flex items-center justify-between sticky top-0 z-30">
-      <div>
-        <h2 className="text-lg font-bold text-white leading-none">{title}</h2>
-        {description && <p className="text-xs text-slate-400 mt-1">{description}</p>}
+    <header className="h-14 md:h-16 px-4 md:px-8 border-b border-hairline bg-surface-bg flex items-center justify-between gap-2 md:gap-4 sticky top-0 z-30 flex-shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0">
+        {onToggleMobileMenu && (
+          <button
+            type="button"
+            onClick={onToggleMobileMenu}
+            aria-label="Open navigation menu"
+            className="md:hidden w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150 flex-shrink-0"
+          >
+            <Menu size={18} strokeWidth={1.5} />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-sm md:text-base font-medium text-ink-primary leading-5 truncate">{title}</h2>
+          {description && (
+            <p className="hidden sm:block text-xs text-ink-muted mt-0.5 leading-4 truncate">{description}</p>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        {/* Demo Mode Button */}
-        {!hasGroups && (
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<Sparkles size={14} className="text-amber-400" />}
-            onClick={onLoadDemoData}
-            title="Populate mock groups and post to test immediately"
-          >
-            Load Demo Data
-          </Button>
-        )}
-
-        {/* Queue Control Button */}
+      <div className="flex items-center gap-2 flex-shrink-0">
         {queueState.isRunning ? (
           queueState.isPaused ? (
             <Button
-              variant="primary"
+              variant="accent"
               size="sm"
-              icon={<Play size={14} />}
+              icon={<Play size={14} strokeWidth={1.5} />}
               onClick={onResumeQueue}
             >
-              Resume Queue
+              Resume queue
             </Button>
           ) : (
             <Button
               variant="secondary"
               size="sm"
-              icon={<Pause size={14} className="text-amber-400" />}
+              icon={<Pause size={14} strokeWidth={1.5} className="text-semantic-warning" />}
               onClick={onPauseQueue}
             >
-              Pause Queue
+              Pause queue
             </Button>
           )
         ) : (
           <Button
-            variant="primary"
+            variant="accent"
             size="sm"
-            icon={<Play size={14} />}
+            icon={<Play size={14} strokeWidth={1.5} />}
             onClick={onStartQueue}
             disabled={!hasGroups}
           >
-            Start Queue
+            Start queue
           </Button>
         )}
 
-        {/* Facebook Link */}
         <a
           href="https://www.facebook.com/groups/feed/"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-2 rounded-lg hover:bg-slate-800 transition"
+          className="hidden sm:inline-flex h-8 items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink-primary px-3 rounded-lg hover:bg-surface-raised transition-colors duration-150"
         >
           <span>Facebook</span>
-          <ExternalLink size={12} />
+          <ExternalLink size={12} strokeWidth={1.5} />
         </a>
 
-        {/* GitHub Update & Reload Button */}
         <Button
           variant="outline"
           size="sm"
-          icon={<RefreshCw size={13} className="text-indigo-400" />}
+          icon={<RefreshCw size={14} strokeWidth={1.5} />}
           onClick={() => setIsUpdateModalOpen(true)}
-          title="Check GitHub Updates & Reload Extension"
+          title="Check updates and reload extension"
+          aria-label="Update extension"
         >
-          Update
+          <span className="hidden sm:inline">Update</span>
         </Button>
 
-        {/* Help button */}
         <button
+          type="button"
           onClick={onOpenOnboarding}
-          title="Open Workflow Guide"
-          className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition"
+          title="Open workflow guide"
+          aria-label="Open workflow guide"
+          className="w-8 h-8 inline-flex items-center justify-center text-ink-muted hover:text-ink-primary rounded-lg hover:bg-surface-raised transition-colors duration-150"
         >
-          <HelpCircle size={18} />
+          <HelpCircle size={16} strokeWidth={1.5} />
         </button>
       </div>
 
-      {/* Extension Update Modal */}
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
