@@ -855,16 +855,20 @@ export const PopupApp: React.FC = () => {
 
     // Fast initial scan on open if user is currently on a Facebook tab
     if (typeof chrome !== 'undefined' && chrome.tabs?.query) {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        const activeTab = tabs[0];
-        if (activeTab?.id && activeTab.url && activeTab.url.includes('facebook.com')) {
-          chrome.tabs.sendMessage(activeTab.id, { type: 'GET_FACEBOOK_USER_INFO' }, (res) => {
-            if (!chrome.runtime.lastError && res?.groups && res.groups.length > 0) {
-              debouncedLoadData();
+      try {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          try {
+            const activeTab = tabs && tabs[0];
+            if (activeTab?.id && activeTab.url && activeTab.url.includes('facebook.com')) {
+              chrome.tabs.sendMessage(activeTab.id, { type: 'GET_FACEBOOK_USER_INFO' }, (res) => {
+                if (chrome.runtime && !chrome.runtime.lastError && res?.groups && res.groups.length > 0) {
+                  debouncedLoadData();
+                }
+              });
             }
-          });
-        }
-      });
+          } catch (_) { }
+        });
+      } catch (_) { }
     }
 
     return () => {

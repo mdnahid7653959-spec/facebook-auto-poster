@@ -112,7 +112,7 @@ Inbox for direct order!`,
     createdAt: Date.now(),
     updatedAt: Date.now()
   }
-], b = {
+], E = {
   GROUPS: "agp_groups",
   ACCOUNT_GROUPS: "agp_facebook_groups_by_account",
   POSTS: "agp_posts",
@@ -168,29 +168,29 @@ function Pe(e) {
   return e && e.trim().toLowerCase().replace(/[^a-z0-9_\u0980-\u09FF]/gi, "_") || "default_account";
 }
 async function se() {
-  return k(b.ACCOUNT_GROUPS, {});
+  return k(E.ACCOUNT_GROUPS, {});
 }
-let me = !1;
-async function ge() {
+let ge = !1;
+async function we() {
   const e = await se(), t = /* @__PURE__ */ new Map(), o = (a) => {
     if (!a || !a.id || te(a)) return;
-    const n = (a.groupId || a.url || a.id).toLowerCase();
-    if (!t.has(n))
-      t.set(n, { ...a });
+    const i = (a.groupId || a.url || a.id).toLowerCase();
+    if (!t.has(i))
+      t.set(i, { ...a });
     else {
-      const c = t.get(n);
+      const c = t.get(i);
       a.name && (!c.name || a.name.length > c.name.length) && (c.name = a.name), a.imageUrl && !c.imageUrl && (c.imageUrl = a.imageUrl), a.privacy && a.privacy !== "UNKNOWN" && (c.privacy = a.privacy);
     }
   };
   for (const a of Object.keys(e)) {
-    const n = e[a];
-    n && Array.isArray(n.groups) && n.groups.forEach(o);
+    const i = e[a];
+    i && Array.isArray(i.groups) && i.groups.forEach(o);
   }
-  (await k(b.GROUPS, [])).forEach(o);
+  (await k(E.GROUPS, [])).forEach(o);
   const s = Array.from(t.values());
   return s.filter((a) => a.selected).length > 50 && (s.forEach((a) => {
     a.selected = !1;
-  }), me || (me = !0, Le().catch(() => {
+  }), ge || (ge = !0, Le().catch(() => {
   }))), s;
 }
 async function Le() {
@@ -199,16 +199,16 @@ async function Le() {
   let t = !1;
   for (const s of Object.keys(e))
     (r = e[s]) != null && r.groups && Array.isArray(e[s].groups) && (e[s].groups = e[s].groups.map((u) => ({ ...u, selected: !1 })), t = !0);
-  t && await O(b.ACCOUNT_GROUPS, e);
-  const o = await k(b.GROUPS, []);
+  t && await O(E.ACCOUNT_GROUPS, e);
+  const o = await k(E.GROUPS, []);
   if (o.some((s) => s.selected)) {
     const s = o.map((u) => ({ ...u, selected: !1 }));
-    await O(b.GROUPS, s);
+    await O(E.GROUPS, s);
   }
 }
 async function R(e) {
   if (e === "all")
-    return ge();
+    return we();
   const t = await N(), o = Pe(e || (t == null ? void 0 : t.userId) || (t == null ? void 0 : t.name)), r = await se();
   if (r[o] && Array.isArray(r[o].groups) && r[o].groups.length > 0) {
     const c = r[o].groups.filter((l) => !te(l));
@@ -217,16 +217,16 @@ async function R(e) {
         l.selected = !1;
       }), c;
   }
-  const u = (await k(b.GROUPS, [])).filter((n) => !te(n));
+  const u = (await k(E.GROUPS, [])).filter((i) => !te(i));
   if (u.length > 0)
-    return u.filter((n) => n.selected).length > 50 && u.forEach((n) => {
-      n.selected = !1;
+    return u.filter((i) => i.selected).length > 50 && u.forEach((i) => {
+      i.selected = !1;
     }), u;
-  const a = await ge();
+  const a = await we();
   return a.length > 0 ? a : [];
 }
-async function ne(e, t) {
-  const o = (e || []).filter((n) => !te(n)), r = await N(), s = Pe(t || (r == null ? void 0 : r.userId) || (r == null ? void 0 : r.name)), u = await se(), a = u[s] || {
+async function ie(e, t) {
+  const o = (e || []).filter((i) => !te(i)), r = await N(), s = Pe(t || (r == null ? void 0 : r.userId) || (r == null ? void 0 : r.name)), u = await se(), a = u[s] || {
     accountContext: s,
     accountInfo: r || { isLoggedIn: !0, name: "Facebook User", lastSyncedAt: Date.now() },
     groups: [],
@@ -236,7 +236,7 @@ async function ne(e, t) {
     ...a,
     groups: o,
     lastSyncedAt: Date.now()
-  }, await O(b.ACCOUNT_GROUPS, u), await O(b.GROUPS, o);
+  }, await O(E.ACCOUNT_GROUPS, u), await O(E.GROUPS, o);
 }
 function te(e) {
   if (!e) return !0;
@@ -265,19 +265,19 @@ function te(e) {
   return !!(r.has(t) || r.has(s) || e.groupId && r.has(e.groupId.toLowerCase()));
 }
 async function z() {
-  return k(b.POSTS, []);
+  return k(E.POSTS, []);
 }
 async function Me(e) {
-  await O(b.POSTS, e);
+  await O(E.POSTS, e);
 }
 async function Te() {
-  return k(b.TEMPLATES, Ae);
+  return k(E.TEMPLATES, Ae);
 }
-async function x() {
-  return k(b.QUEUE, []);
+async function W() {
+  return k(E.QUEUE, []);
 }
 async function pe(e) {
-  await O(b.QUEUE, e);
+  await O(E.QUEUE, e);
 }
 const Fe = {
   isRunning: !1,
@@ -288,33 +288,33 @@ const Fe = {
   pacingDelayRemaining: 0
 };
 async function y() {
-  return k(b.QUEUE_STATE, Fe);
+  return k(E.QUEUE_STATE, Fe);
 }
 async function D(e) {
-  await O(b.QUEUE_STATE, e);
+  await O(E.QUEUE_STATE, e);
 }
 async function qe() {
-  return k(b.HISTORY, []);
+  return k(E.HISTORY, []);
 }
-async function We(e) {
-  await O(b.HISTORY, e);
+async function xe(e) {
+  await O(E.HISTORY, e);
 }
 async function Ce(e) {
   const t = await qe();
-  t.unshift(e), t.length > 500 && (t.length = 500), await We(t);
+  t.unshift(e), t.length > 500 && (t.length = 500), await xe(t);
 }
-async function xe() {
-  return k(b.LOGS, []);
+async function We() {
+  return k(E.LOGS, []);
 }
 async function $e(e) {
-  await O(b.LOGS, e);
+  await O(E.LOGS, e);
 }
-async function Qe(e) {
-  const t = await xe();
+async function Be(e) {
+  const t = await We();
   t.unshift(e), t.length > 300 && (t.length = 300), await $e(t);
 }
 async function K() {
-  const e = await k(b.SETTINGS, M);
+  const e = await k(E.SETTINGS, M);
   return {
     ...M,
     ...e,
@@ -335,22 +335,22 @@ async function ve(e) {
     facebook: { ...t.facebook, ...e.facebook || {} },
     webhook: { ...t.webhook, ...e.webhook || {} }
   };
-  return await O(b.SETTINGS, o), o;
+  return await O(E.SETTINGS, o), o;
 }
 async function N() {
-  return k(b.FACEBOOK_ACCOUNT, null);
+  return k(E.FACEBOOK_ACCOUNT, null);
 }
 async function re(e) {
-  await O(b.FACEBOOK_ACCOUNT, e);
+  await O(E.FACEBOOK_ACCOUNT, e);
 }
-async function Be() {
-  return k(b.AUTO_JOIN_STATE, Re);
+async function Qe() {
+  return k(E.AUTO_JOIN_STATE, Re);
 }
 async function he(e) {
-  await O(b.AUTO_JOIN_STATE, e);
+  await O(E.AUTO_JOIN_STATE, e);
 }
 async function Ke(e) {
-  await O(b.AUTO_JOIN_CONFIG, e);
+  await O(E.AUTO_JOIN_CONFIG, e);
 }
 function ae(e = "id") {
   const t = Math.random().toString(36).substring(2, 9), o = Date.now().toString(36);
@@ -364,13 +364,13 @@ function q(e) {
   for (; o < 10 && r.test(t); )
     o++, t = t.replace(r, (s, u) => {
       if (u.includes("|")) {
-        const a = u.split("|").map((n) => n.trim()).filter(Boolean);
+        const a = u.split("|").map((i) => i.trim()).filter(Boolean);
         if (a.length > 0)
           return a[Math.floor(Math.random() * a.length)];
       }
       return s;
     });
-  return t = t.replace(/\{([^{}\r\n]+?)(?=[.,!?\r\n]|$)/g, (s, u) => u.includes("|") ? u.split("|").map((n) => n.trim()).filter(Boolean)[0] || "" : s), t;
+  return t = t.replace(/\{([^{}\r\n]+?)(?=[.,!?\r\n]|$)/g, (s, u) => u.includes("|") ? u.split("|").map((i) => i.trim()).filter(Boolean)[0] || "" : s), t;
 }
 function Ye(e) {
   if (!e) return "https://www.facebook.com/search/groups/?q=";
@@ -431,9 +431,9 @@ class ze {
     }, a = `[AGP:${o.toUpperCase()}][${t}]`;
     t === "ERROR" ? console.error(a, r, s || "") : t === "WARNING" ? console.warn(a, r, s || "") : console.log(a, r, s || "");
     try {
-      await Qe(u);
-    } catch (n) {
-      console.warn("Failed to persist log entry:", n);
+      await Be(u);
+    } catch (i) {
+      console.warn("Failed to persist log entry:", i);
     }
     return u;
   }
@@ -489,18 +489,18 @@ function Ze(e) {
   }), t;
 }
 async function Xe(e, t, o = "READY", r, s) {
-  const [u, a] = await Promise.all([R(), z()]), n = r && r.length > 0 ? r : u, c = s || a.find((f) => f.id === t);
+  const [u, a] = await Promise.all([R(), z()]), i = r && r.length > 0 ? r : u, c = s || a.find((f) => f.id === t);
   let l = 0;
   const d = e.map((f) => {
     l++;
-    const m = n.find(
+    const g = i.find(
       (I) => I.id === f || I.groupId && I.groupId.toLowerCase() === f.toLowerCase() || I.url && I.url.includes(f)
     );
-    let p = m == null ? void 0 : m.url;
+    let p = g == null ? void 0 : g.url;
     return p || (f.startsWith("http") ? p = f : !f.startsWith("grp_") && !f.startsWith("queue_") ? p = `https://www.facebook.com/groups/${f}/` : p = ""), {
       id: ae("queue"),
       groupId: f,
-      groupName: m ? m.name : "Facebook Group",
+      groupName: g ? g.name : "Facebook Group",
       groupUrl: p,
       postId: t,
       caption: (c == null ? void 0 : c.caption) || (c == null ? void 0 : c.description) || void 0,
@@ -518,31 +518,31 @@ function fe(e) {
   return t || e.find((o) => o.status === "PENDING") || null;
 }
 async function ce(e, t, o) {
-  const r = await x(), s = r.findIndex((a) => a.id === e);
+  const r = await W(), s = r.findIndex((a) => a.id === e);
   if (s === -1)
     throw new Error(`Queue item ${e} not found`);
   const u = He(r[s], t);
   return r[s] = u, await pe(r), { queue: r, updatedItem: u };
 }
 async function Ie(e, t) {
-  const { queue: o, updatedItem: r } = await ce(e, "POSTED"), [s, u] = await Promise.all([R(), z()]), a = s.find((d) => d.id === r.groupId), n = u.find((d) => d.id === r.postId), c = r.startedAt ? Math.max(1, Math.round((Date.now() - r.startedAt) / 1e3)) : void 0, l = {
+  const { queue: o, updatedItem: r } = await ce(e, "POSTED"), [s, u] = await Promise.all([R(), z()]), a = s.find((d) => d.id === r.groupId), i = u.find((d) => d.id === r.postId), c = r.startedAt ? Math.max(1, Math.round((Date.now() - r.startedAt) / 1e3)) : void 0, l = {
     id: ae("hist"),
     queueItemId: r.id,
     groupId: r.groupId,
     groupName: a ? a.name : "Unknown Group",
     groupUrl: a ? a.url : "",
     postId: r.postId,
-    postTitle: n ? n.title : "Untitled Post",
-    productName: n ? n.productName : "",
+    postTitle: i ? i.title : "Untitled Post",
+    productName: i ? i.productName : "",
     status: "POSTED",
     postedAt: Date.now(),
     notes: "User confirmed posting on Facebook",
     durationSeconds: c
   };
-  return await Ce(l), a && (a.postCount = (a.postCount || 0) + 1, a.lastPostedAt = Date.now(), a.status = "POSTED", await ne(s)), await S.success("queue", `Post marked as POSTED for group: ${a ? a.name : r.groupId}`), r;
+  return await Ce(l), a && (a.postCount = (a.postCount || 0) + 1, a.lastPostedAt = Date.now(), a.status = "POSTED", await ie(s)), await S.success("queue", `Post marked as POSTED for group: ${a ? a.name : r.groupId}`), r;
 }
-async function we(e, t = "User skipped") {
-  const { updatedItem: o } = await ce(e, "SKIPPED"), [r, s] = await Promise.all([R(), z()]), u = r.find((c) => c.id === o.groupId), a = s.find((c) => c.id === o.postId), n = {
+async function me(e, t = "User skipped") {
+  const { updatedItem: o } = await ce(e, "SKIPPED"), [r, s] = await Promise.all([R(), z()]), u = r.find((c) => c.id === o.groupId), a = s.find((c) => c.id === o.postId), i = {
     id: ae("hist"),
     queueItemId: o.id,
     groupId: o.groupId,
@@ -555,7 +555,7 @@ async function we(e, t = "User skipped") {
     postedAt: Date.now(),
     notes: t
   };
-  return await Ce(n), await S.info("queue", `Post marked as SKIPPED for group: ${u ? u.name : o.groupId}`), o;
+  return await Ce(i), await S.info("queue", `Post marked as SKIPPED for group: ${u ? u.name : o.groupId}`), o;
 }
 function et(e, t) {
   return {
@@ -617,18 +617,18 @@ function ot(e) {
   for (let u = -15; u <= 15; u++) {
     const a = r + u;
     if (a > 15 && a < o - 15) {
-      const n = t.slice(0, a).trim(), c = t.slice(a).trim();
-      if (n.length >= 15 && n === c)
-        return n;
+      const i = t.slice(0, a).trim(), c = t.slice(a).trim();
+      if (i.length >= 15 && i === c)
+        return i;
     }
   }
   const s = t.split(`
 `).filter((u) => u.trim().length > 0);
   if (s.length >= 4) {
     const u = Math.floor(s.length / 2), a = s.slice(0, u).join(`
-`).trim(), n = s.slice(u).join(`
+`).trim(), i = s.slice(u).join(`
 `).trim();
-    if (a.length >= 25 && a === n)
+    if (a.length >= 25 && a === i)
       return a;
   }
   return e;
@@ -666,7 +666,7 @@ function rt(e, t) {
   return o = o.replace(/^(?:Visit|Open|View|গ্রুপ দেখুন|দেখুন)\s+/i, ""), o = o.replace(/\s*(?:Last active|You last visited|last visited|active)\s+[^\n]+/i, ""), o = o.replace(/\s*(?:গত|আগে|মিনিট আগে|ঘণ্টা আগে|দিন আগে)[^\n]*/i, ""), o = o.replace(/\s*·\s*(?:Public group|Private group|পাবলিক গ্রুপ|প্রাইভেট গ্রুপ).*$/i, ""), o = o.replace(/\s*·\s*\d+.*members.*$/i, ""), o = o.replace(/\s*·\s*[০-৯\d]+.*সদস্য.*$/i, ""), o = o.replace(/\s*·\s*[^\n]+/i, ""), (o.toLowerCase() === "visit" || o.toLowerCase() === "group" || o.toLowerCase() === "view group") && t ? t.split(/[-_.]+/).filter(Boolean).map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(" ") : o.trim() || "Facebook Group";
 }
 const de = "agp_discovery_progress";
-function nt() {
+function it() {
   return {
     candidateCount: 0,
     verifiedCount: 0,
@@ -681,51 +681,51 @@ function nt() {
     lastNewGroupTimestamp: null
   };
 }
-const Ee = {
+const be = {
   state: "NOT_CONNECTED",
   foundCount: 0,
   importedCount: 0,
   duplicateCount: 0,
   errorCount: 0,
   message: 'Click "Sync Facebook Groups" to discover all joined groups.',
-  debugMetrics: nt()
+  debugMetrics: it()
 };
-async function be() {
+async function Ee() {
   var e;
   return typeof chrome < "u" && ((e = chrome.storage) != null && e.local) ? new Promise((t) => {
     chrome.storage.local.get([de], (o) => {
-      t(o[de] || Ee);
+      t(o[de] || be);
     });
-  }) : Ee;
+  }) : be;
 }
 async function F(e) {
   var t;
   typeof chrome < "u" && ((t = chrome.storage) != null && t.local) && await chrome.storage.local.set({ [de]: e });
 }
 async function Ge(e, t) {
-  var g;
-  const o = (t == null ? void 0 : t.accountContext) || ((g = await N()) == null ? void 0 : g.name) || "default_account", r = await R(o), s = /* @__PURE__ */ new Map(), u = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map(), n = (i) => i.trim().toLowerCase().replace(/\s+/g, " ");
-  r.forEach((i) => {
-    i.groupId && s.set(i.groupId.toLowerCase(), i), i.url && u.set(i.url.toLowerCase().replace(/\/$/, ""), i), i.name && a.set(n(i.name), i);
+  var w;
+  const o = (t == null ? void 0 : t.accountContext) || ((w = await N()) == null ? void 0 : w.name) || "default_account", r = await R(o), s = /* @__PURE__ */ new Map(), u = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map(), i = (n) => n.trim().toLowerCase().replace(/\s+/g, " ");
+  r.forEach((n) => {
+    n.groupId && s.set(n.groupId.toLowerCase(), n), n.url && u.set(n.url.toLowerCase().replace(/\/$/, ""), n), n.name && a.set(i(n.name), n);
   });
   let c = 0, l = 0;
-  const d = Date.now(), f = [], m = /* @__PURE__ */ new Set();
-  for (const i of e) {
-    if (te(i)) continue;
-    const h = (i.groupId || "").toLowerCase(), _ = (i.url || "").toLowerCase().replace(/\/$/, ""), P = n(i.name || "");
+  const d = Date.now(), f = [], g = /* @__PURE__ */ new Set();
+  for (const n of e) {
+    if (te(n)) continue;
+    const h = (n.groupId || "").toLowerCase(), _ = (n.url || "").toLowerCase().replace(/\/$/, ""), P = i(n.name || "");
     let A = (h ? s.get(h) : void 0) || (_ ? u.get(_) : void 0) || (P && P.length >= 3 ? a.get(P) : void 0);
-    const T = rt(i.name || "", i.groupId);
+    const T = rt(n.name || "", n.groupId);
     if (A)
-      l++, m.add(A.id), T && (!A.name || A.name.includes("·") || A.name.length < T.length) && (A.name = T), i.imageUrl && !A.imageUrl && (A.imageUrl = i.imageUrl), i.privacy && i.privacy !== "UNKNOWN" && (A.privacy = i.privacy), A.verified = !0, A.source = "facebook-ui", A.accountContext = o, A.discoveredAt = d, A.updatedAt = d;
+      l++, g.add(A.id), T && (!A.name || A.name.includes("·") || A.name.length < T.length) && (A.name = T), n.imageUrl && !A.imageUrl && (A.imageUrl = n.imageUrl), n.privacy && n.privacy !== "UNKNOWN" && (A.privacy = n.privacy), A.verified = !0, A.source = "facebook-ui", A.accountContext = o, A.discoveredAt = d, A.updatedAt = d;
     else {
       c++;
-      const L = i.groupId ? `grp_${i.groupId.replace(/[^a-zA-Z0-9_-]/g, "")}` : ae("grp"), ue = i.url.startsWith("http") ? i.url : `https://www.facebook.com/groups/${i.groupId}/`, B = {
+      const L = n.groupId ? `grp_${n.groupId.replace(/[^a-zA-Z0-9_-]/g, "")}` : ae("grp"), ue = n.url.startsWith("http") ? n.url : `https://www.facebook.com/groups/${n.groupId}/`, Q = {
         id: L,
         name: T,
         url: ue,
-        groupId: i.groupId,
-        privacy: i.privacy || "UNKNOWN",
-        imageUrl: i.imageUrl,
+        groupId: n.groupId,
+        privacy: n.privacy || "UNKNOWN",
+        imageUrl: n.imageUrl,
         category: "Discovered",
         enabled: !0,
         selected: !1,
@@ -739,31 +739,63 @@ async function Ge(e, t) {
         createdAt: d,
         updatedAt: d
       };
-      f.push(B), h && s.set(h, B), _ && u.set(_, B), P && a.set(P, B), m.add(B.id);
+      f.push(Q), h && s.set(h, Q), _ && u.set(_, Q), P && a.set(P, Q), g.add(Q.id);
     }
   }
   let p;
   if ((t == null ? void 0 : t.syncMode) === "exact") {
-    const i = (_) => _.source === "manual" || _.category && _.category !== "Discovered", h = r.filter((_) => m.has(_.id) || i(_));
+    const n = (_) => _.source === "manual" || _.category && _.category !== "Discovered", h = r.filter((_) => g.has(_.id) || n(_));
     p = [...f, ...h];
   } else
     p = [...f, ...r];
-  const I = [], w = /* @__PURE__ */ new Set(), G = /* @__PURE__ */ new Set();
-  for (const i of p) {
-    const h = i.url.toLowerCase().replace(/\/$/, "");
-    !w.has(i.id) && !G.has(h) && (w.add(i.id), G.add(h), I.push(i));
+  const I = [], m = /* @__PURE__ */ new Set(), G = /* @__PURE__ */ new Set();
+  for (const n of p) {
+    const h = n.url.toLowerCase().replace(/\/$/, "");
+    !m.has(n.id) && !G.has(h) && (m.add(n.id), G.add(h), I.push(n));
   }
-  return await ne(I, o), await S.info(
+  return await ie(I, o), await S.info(
     "dashboard",
     `Group discovery merged (${(t == null ? void 0 : t.syncMode) || "merge"}): ${c} imported, ${l} duplicates, total ${I.length}`
   ), {
     imported: c,
     duplicates: l,
     totalStored: I.length,
-    verifiedCount: I.filter((i) => i.verified).length
+    verifiedCount: I.filter((n) => n.verified).length
   };
 }
 console.log("[AGP:Background] Service Worker starting with Group Discovery...");
+typeof chrome < "u" && chrome.action && ((() => {
+  var o;
+  const t = typeof navigator < "u" && /android|iphone|ipad|mobile/i.test(navigator.userAgent);
+  if ((o = chrome.runtime) != null && o.getPlatformInfo)
+    chrome.runtime.getPlatformInfo((r) => {
+      if ((r == null ? void 0 : r.os) === "android" || t)
+        try {
+          chrome.action.setPopup({ popup: "" }).catch(() => {
+          });
+        } catch {
+        }
+    });
+  else if (t)
+    try {
+      chrome.action.setPopup({ popup: "" }).catch(() => {
+      });
+    } catch {
+    }
+})(), chrome.action.onClicked && chrome.action.onClicked.addListener(async () => {
+  console.log("[AGP:Background] Extension action tapped; launching mobile tab...");
+  const t = chrome.runtime.getURL("src/pages/popup/index.html");
+  try {
+    const r = (await chrome.tabs.query({})).find((s) => s.url && s.url.includes("/pages/popup/index.html"));
+    r != null && r.id ? await chrome.tabs.update(r.id, { active: !0 }) : await chrome.tabs.create({ url: t, active: !0 });
+  } catch (o) {
+    console.error("[AGP:Background] Failed to switch/create popup tab:", o);
+    try {
+      await chrome.tabs.create({ url: t, active: !0 });
+    } catch {
+    }
+  }
+}));
 chrome.runtime.onInstalled.addListener(async (e) => {
   console.log("[AGP:Background] Extension installed/updated:", e.reason);
   try {
@@ -777,7 +809,7 @@ chrome.runtime.onInstalled.addListener(async (e) => {
 });
 async function De() {
   try {
-    const e = await x();
+    const e = await W();
     let t = !1;
     const o = e.map((r) => r.media && r.media.length > 0 ? (t = !0, { ...r, media: void 0 }) : r);
     if (t || e.length > 100) {
@@ -803,7 +835,7 @@ async function $(e, t) {
     console.warn("Could not show notification:", o);
   }
 }
-async function it(e) {
+async function nt(e) {
   let t = e;
   for (; t > 0; ) {
     const r = await y();
@@ -841,7 +873,7 @@ async function Ue() {
   }
   return Z = !1, !1;
 }
-async function W() {
+async function x() {
   if (ee) return ee;
   try {
     const e = await chrome.storage.local.get("agp_active_posting_window_id");
@@ -874,13 +906,13 @@ async function v(e) {
   }
 }
 async function U() {
-  var w, G, g;
-  const e = await x(), t = fe(e);
+  var m, G, w;
+  const e = await W(), t = fe(e);
   if (!t) {
-    const i = await W(), h = await j();
-    if (i) {
+    const n = await x(), h = await j();
+    if (n) {
       try {
-        await chrome.windows.remove(i);
+        await chrome.windows.remove(n);
       } catch {
       }
       await J(null), await v(null);
@@ -906,10 +938,10 @@ async function U() {
   }
   const [o, r] = await Promise.all([R(), z()]);
   let s = o.find(
-    (i) => i.id === t.groupId || i.groupId && t.groupId && i.groupId.toLowerCase() === t.groupId.toLowerCase() || i.url && t.groupId && i.url.includes(t.groupId)
+    (n) => n.id === t.groupId || n.groupId && t.groupId && n.groupId.toLowerCase() === t.groupId.toLowerCase() || n.url && t.groupId && n.url.includes(t.groupId)
   ), u = t.groupUrl || (s == null ? void 0 : s.url) || "";
   if (!u && t.groupId && !t.groupId.startsWith("grp_") && !t.groupId.startsWith("queue_") && (u = t.groupId.startsWith("http") ? t.groupId : `https://www.facebook.com/groups/${t.groupId}/`), !u || u.includes("/groups/grp_") || !u.includes("facebook.com")) {
-    console.warn(`[AGP:Worker] Stale/invalid group URL: "${u}" for item ${t.id}. Skipping...`), await we(t.id), await U();
+    console.warn(`[AGP:Worker] Stale/invalid group URL: "${u}" for item ${t.id}. Skipping...`), await me(t.id), await U();
     return;
   }
   const a = s || {
@@ -925,8 +957,8 @@ async function U() {
     updatedAt: Date.now()
   };
   a.url = u;
-  let n = r.find((i) => i.id === t.postId) || r[r.length - 1] || r[0];
-  n || (n = {
+  let i = r.find((n) => n.id === t.postId) || r[r.length - 1] || r[0];
+  i || (i = {
     id: t.postId || "post_default",
     title: "Facebook Group Listing",
     productName: "Facebook Group Listing",
@@ -937,21 +969,21 @@ async function U() {
     updatedAt: Date.now()
   }), await ce(t.id, "IN_PROGRESS");
   let c;
-  const l = await Ue(), d = l ? null : await W();
+  const l = await Ue(), d = l ? null : await x();
   let f = !1;
-  if (d && !l && ((w = chrome.windows) != null && w.get))
+  if (d && !l && ((m = chrome.windows) != null && m.get))
     try {
-      const i = await chrome.windows.get(d, { populate: !0 });
-      i && i.id && (f = !0);
+      const n = await chrome.windows.get(d, { populate: !0 });
+      n && n.id && (f = !0);
     } catch {
       f = !1, await J(null), await v(null);
     }
-  const m = await j();
-  if (m && (l || f))
+  const g = await j();
+  if (g && (l || f))
     try {
-      const i = await chrome.tabs.get(m);
-      if (i && i.id) {
-        c = i.id, V = c;
+      const n = await chrome.tabs.get(g);
+      if (n && n.id) {
+        c = n.id, V = c;
         const h = await y();
         if (await D({
           ...h,
@@ -963,7 +995,7 @@ async function U() {
           expectedGroupName: a.name,
           expectedGroupUrl: a.url,
           currentGroupMatch: !0
-        }), await chrome.tabs.update(c, { url: a.url, active: !0 }), await ie(c, 12e3), chrome.tabs.sendMessage(c, { type: "AGP_NAVIGATE_TO_GROUP", url: a.url }).catch(() => {
+        }), await chrome.tabs.update(c, { url: a.url, active: !0 }), await ne(c, 12e3), chrome.tabs.sendMessage(c, { type: "AGP_NAVIGATE_TO_GROUP", url: a.url }).catch(() => {
         }), f && d && ((G = chrome.windows) != null && G.update))
           try {
             await chrome.windows.update(d, { focused: !0 });
@@ -973,22 +1005,22 @@ async function U() {
     } catch {
       await v(null);
     }
-  const p = l ? null : await W();
+  const p = l ? null : await x();
   if (!c && f && p)
     try {
-      const i = await chrome.tabs.create({
+      const n = await chrome.tabs.create({
         windowId: p,
         url: a.url,
         active: !0
       });
-      c = i.id, await v(i.id ?? null);
-    } catch (i) {
-      console.warn("[AGP:Worker] Failed to create tab inside automation window:", i);
+      c = n.id, await v(n.id ?? null);
+    } catch (n) {
+      console.warn("[AGP:Worker] Failed to create tab inside automation window:", n);
     }
   if (!c && !l)
     try {
       if (chrome.windows && chrome.windows.create) {
-        const i = await chrome.windows.create({
+        const n = await chrome.windows.create({
           url: a.url,
           type: "popup",
           width: 960,
@@ -997,16 +1029,16 @@ async function U() {
           left: 60,
           focused: !0
         });
-        i && i.type === "popup" && i.id && await J(i.id), i != null && i.tabs && i.tabs.length > 0 ? c = i.tabs[0].id : i != null && i.id && (c = (g = (await chrome.tabs.query({ windowId: i.id }))[0]) == null ? void 0 : g.id), await v(c ?? null);
+        n && n.type === "popup" && n.id && await J(n.id), n != null && n.tabs && n.tabs.length > 0 ? c = n.tabs[0].id : n != null && n.id && (c = (w = (await chrome.tabs.query({ windowId: n.id }))[0]) == null ? void 0 : w.id), await v(c ?? null);
       }
-    } catch (i) {
-      console.warn("[AGP:Worker] Popup window creation not supported (mobile Kiwi/Android fallback):", i);
+    } catch (n) {
+      console.warn("[AGP:Worker] Popup window creation not supported (mobile Kiwi/Android fallback):", n);
     }
   if (!c)
     try {
-      c = (await chrome.tabs.create({ url: a.url, active: !0 })).id, await v(c ?? null), c && await ie(c, 12e3);
-    } catch (i) {
-      console.error("[AGP:Worker] Failed to create group tab:", i);
+      c = (await chrome.tabs.create({ url: a.url, active: !0 })).id, await v(c ?? null), c && await ne(c, 12e3);
+    } catch (n) {
+      console.error("[AGP:Worker] Failed to create group tab:", n);
     }
   const I = await y();
   await D({
@@ -1021,11 +1053,11 @@ async function U() {
     currentGroupMatch: !0
   }), S.info("queue", `Opening group: ${a.name} (${a.url})`).catch(() => {
   }), $("Group Opened", `Review your prepared post for: ${a.name}`).catch(() => {
-  }), Y("POST_READY", { groupId: a.id, postId: n.id, groupName: a.name }).catch(() => {
+  }), Y("POST_READY", { groupId: a.id, postId: i.id, groupName: a.name }).catch(() => {
   });
 }
-let Q = null, H = null;
-async function ie(e, t = 15e3) {
+let B = null, H = null;
+async function ne(e, t = 15e3) {
   const o = Date.now();
   let r = 0;
   for (; Date.now() - o < t; ) {
@@ -1058,12 +1090,12 @@ async function st() {
   await F(e);
   let t = null, o = null, r = null;
   try {
-    const n = "https://www.facebook.com/groups/joins/?nav_source=tab", c = await Ue();
+    const i = "https://www.facebook.com/groups/joins/?nav_source=tab", c = await Ue();
     if (!c)
       try {
         if (chrome.windows && chrome.windows.create) {
           const p = await chrome.windows.create({
-            url: n,
+            url: i,
             type: "popup",
             width: 500,
             height: 680,
@@ -1071,18 +1103,18 @@ async function st() {
             left: 80,
             focused: !0
           });
-          p && p.type === "popup" && p.id && (t = p.id, Q = t), p != null && p.tabs && p.tabs.length > 0 ? r = p.tabs[0].id ?? null : t && (r = ((s = (await chrome.tabs.query({ windowId: t }))[0]) == null ? void 0 : s.id) ?? null);
+          p && p.type === "popup" && p.id && (t = p.id, B = t), p != null && p.tabs && p.tabs.length > 0 ? r = p.tabs[0].id ?? null : t && (r = ((s = (await chrome.tabs.query({ windowId: t }))[0]) == null ? void 0 : s.id) ?? null);
         }
       } catch (p) {
         console.warn("[AGP:Worker] Popup creation failed, falling back to tab (mobile/Kiwi):", p);
       }
-    if (r || (r = (await chrome.tabs.create({ url: n, active: !0 })).id ?? null, o = r, H = r), !r)
+    if (r || (r = (await chrome.tabs.create({ url: i, active: !0 })).id ?? null, o = r, H = r), !r)
       throw new Error("Failed to resolve Facebook tab for group sync.");
-    console.log(`[AGP:Worker] Facebook sync target ready (Win #${t}, Tab #${r}, Mobile: ${c})`), await ie(r, 16e3), await new Promise((p) => setTimeout(p, 400));
+    console.log(`[AGP:Worker] Facebook sync target ready (Win #${t}, Tab #${r}, Mobile: ${c})`), await ne(r, 16e3), await new Promise((p) => setTimeout(p, 400));
     const l = async () => {
       if (!await new Promise((I) => {
-        chrome.tabs.sendMessage(r, { type: "CHECK_FACEBOOK_SESSION" }, (w) => {
-          I(!chrome.runtime.lastError && !!(w != null && w.success));
+        chrome.tabs.sendMessage(r, { type: "CHECK_FACEBOOK_SESSION" }, (m) => {
+          I(!chrome.runtime.lastError && !!(m != null && m.success));
         });
       }) && chrome.scripting)
         try {
@@ -1094,8 +1126,8 @@ async function st() {
           console.warn("[AGP:Worker] Script injection warning:", I);
         }
       return await new Promise((I) => {
-        chrome.tabs.sendMessage(r, { type: "START_GROUP_DISCOVERY" }, (w) => {
-          chrome.runtime.lastError ? I({ success: !1, error: chrome.runtime.lastError.message, channelError: !0 }) : I(w || { success: !1, error: "No response from content script" });
+        chrome.tabs.sendMessage(r, { type: "START_GROUP_DISCOVERY" }, (m) => {
+          chrome.runtime.lastError ? I({ success: !1, error: chrome.runtime.lastError.message, channelError: !0 }) : I(m || { success: !1, error: "No response from content script" });
         });
       });
     };
@@ -1110,13 +1142,13 @@ async function st() {
       lastDiscoveredAt: Date.now()
     });
     let d = await l();
-    if (!(d != null && d.success) && (d != null && d.channelError) && (await ie(r, 8e3), d = await l()), t) {
+    if (!(d != null && d.success) && (d != null && d.channelError) && (await ne(r, 8e3), d = await l()), t) {
       try {
         await chrome.windows.remove(t);
       } catch (p) {
         console.warn("[AGP:Worker] Popup window auto-close note:", p);
       }
-      Q = null;
+      B = null;
     } else if (o) {
       try {
         await chrome.tabs.remove(o);
@@ -1126,17 +1158,17 @@ async function st() {
       H = null;
     }
     if (d != null && d.success && d.payload) {
-      const p = d.payload, I = p.groups || [], w = p.profile, G = (w == null ? void 0 : w.userId) || (w == null ? void 0 : w.name) || void 0, g = await N(), i = ((w == null ? void 0 : w.name) || (g == null ? void 0 : g.name) || "").trim();
-      g != null && g.name && (w != null && w.name) && g.name.trim().toLowerCase() !== w.name.trim().toLowerCase() && console.log(`[AGP:Worker] Account changed from "${g.name}" to "${w.name}". Isolated storage.`);
+      const p = d.payload, I = p.groups || [], m = p.profile, G = (m == null ? void 0 : m.userId) || (m == null ? void 0 : m.name) || void 0, w = await N(), n = ((m == null ? void 0 : m.name) || (w == null ? void 0 : w.name) || "").trim();
+      w != null && w.name && (m != null && m.name) && w.name.trim().toLowerCase() !== m.name.trim().toLowerCase() && console.log(`[AGP:Worker] Account changed from "${w.name}" to "${m.name}". Isolated storage.`);
       const h = await Ge(I, {
         syncMode: "merge",
         accountContext: G
       }), _ = {
-        isLoggedIn: !!(w != null && w.isLoggedIn || w != null && w.name),
-        name: i || "Facebook User",
-        profileUrl: (w == null ? void 0 : w.profileUrl) || (g == null ? void 0 : g.profileUrl) || "https://www.facebook.com",
-        avatarUrl: (w == null ? void 0 : w.avatarUrl) || (g == null ? void 0 : g.avatarUrl) || "",
-        userId: (w == null ? void 0 : w.userId) || (g == null ? void 0 : g.userId) || "",
+        isLoggedIn: !!(m != null && m.isLoggedIn || m != null && m.name),
+        name: n || "Facebook User",
+        profileUrl: (m == null ? void 0 : m.profileUrl) || (w == null ? void 0 : w.profileUrl) || "https://www.facebook.com",
+        avatarUrl: (m == null ? void 0 : m.avatarUrl) || (w == null ? void 0 : w.avatarUrl) || "",
+        userId: (m == null ? void 0 : m.userId) || (w == null ? void 0 : w.userId) || "",
         totalGroupsCount: h.totalStored,
         lastSyncedAt: Date.now()
       };
@@ -1160,7 +1192,7 @@ async function st() {
       };
       return await F(L), P === "COMPLETE" ? (await $("Facebook Groups Synced", T), await S.success("dashboard", T)) : (await $("Facebook Groups Synced (Partial)", T), await S.info("dashboard", T)), L;
     }
-    const m = {
+    const g = {
       state: "DISCOVERY_FAILED",
       foundCount: 0,
       importedCount: 0,
@@ -1171,14 +1203,14 @@ async function st() {
       message: (d == null ? void 0 : d.error) || "Facebook group discovery failed.",
       lastDiscoveredAt: Date.now()
     };
-    return await F(m), m;
-  } catch (n) {
+    return await F(g), g;
+  } catch (i) {
     if (t) {
       try {
         await chrome.windows.remove(t);
       } catch {
       }
-      Q = null;
+      B = null;
     } else if (o) {
       try {
         await chrome.tabs.remove(o);
@@ -1194,7 +1226,7 @@ async function st() {
       errorCount: 1,
       outcome: "FAILED",
       completionReason: "NO_JOINED_GROUP_INTERFACE",
-      message: `Discovery error: ${n instanceof Error ? n.message : String(n)}`,
+      message: `Discovery error: ${i instanceof Error ? i.message : String(i)}`,
       lastDiscoveredAt: Date.now()
     };
     return await F(l), l;
@@ -1210,12 +1242,12 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "CANCEL_GROUP_DISCOVERY": {
-        if (Q) {
+        if (B) {
           try {
-            await chrome.windows.remove(Q);
+            await chrome.windows.remove(B);
           } catch {
           }
-          Q = null;
+          B = null;
         }
         if (H) {
           try {
@@ -1238,7 +1270,7 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "GET_DISCOVERY_STATUS": {
-        const a = await be();
+        const a = await Ee();
         o({ success: !0, progress: a });
         break;
       }
@@ -1247,8 +1279,8 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         if (a && a.liveGroups && Array.isArray(a.liveGroups)) {
           try {
             await Ge(a.liveGroups, { syncMode: "merge" });
-          } catch (n) {
-            console.warn("[AGP:Worker] Live batch merge warning:", n);
+          } catch (i) {
+            console.warn("[AGP:Worker] Live batch merge warning:", i);
           }
           await F({
             state: "DISCOVERING",
@@ -1281,31 +1313,31 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "GET_QUEUE_STATE": {
-        const [a, n] = await Promise.all([x(), y()]), c = Ze(a);
-        o({ success: !0, queue: a, state: n, stats: c });
+        const [a, i] = await Promise.all([W(), y()]), c = Ze(a);
+        o({ success: !0, queue: a, state: i, stats: c });
         break;
       }
       case "DETECT_FB_SESSION": {
-        const n = (await chrome.tabs.query({})).find((c) => c.url && c.url.includes("facebook.com"));
-        if (n && n.id)
+        const i = (await chrome.tabs.query({})).find((c) => c.url && c.url.includes("facebook.com"));
+        if (i && i.id)
           return await (async () => {
-            chrome.tabs.sendMessage(n.id, { type: "GET_FACEBOOK_USER_INFO" }, async (l) => {
+            chrome.tabs.sendMessage(i.id, { type: "GET_FACEBOOK_USER_INFO" }, async (l) => {
               const d = await R();
               if (chrome.runtime.lastError || !l) {
-                if (chrome.scripting && n.id)
+                if (chrome.scripting && i.id)
                   try {
                     await chrome.scripting.executeScript({
-                      target: { tabId: n.id },
+                      target: { tabId: i.id },
                       files: ["facebook-content.js"]
                     }), setTimeout(() => {
-                      chrome.tabs.sendMessage(n.id, { type: "GET_FACEBOOK_USER_INFO" }, async (m) => {
-                        if (m && m.profile && m.profile.isLoggedIn) {
+                      chrome.tabs.sendMessage(i.id, { type: "GET_FACEBOOK_USER_INFO" }, async (g) => {
+                        if (g && g.profile && g.profile.isLoggedIn) {
                           const p = {
                             isLoggedIn: !0,
-                            name: m.profile.name,
-                            profileUrl: m.profile.profileUrl,
-                            avatarUrl: m.profile.avatarUrl,
-                            userId: m.profile.userId,
+                            name: g.profile.name,
+                            profileUrl: g.profile.profileUrl,
+                            avatarUrl: g.profile.avatarUrl,
+                            userId: g.profile.userId,
                             totalGroupsCount: d.length,
                             lastSyncedAt: Date.now()
                           };
@@ -1349,14 +1381,14 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
       case "FB_USER_PROFILE_DETECTED": {
         const a = e.payload;
         if (a && a.name) {
-          const n = await N();
+          const i = await N();
           await re({
             isLoggedIn: !0,
             name: a.name,
             profileUrl: a.profileUrl,
             avatarUrl: a.avatarUrl,
             userId: a.userId,
-            totalGroupsCount: (n == null ? void 0 : n.totalGroupsCount) || 0,
+            totalGroupsCount: (i == null ? void 0 : i.totalGroupsCount) || 0,
             lastSyncedAt: Date.now()
           });
         }
@@ -1386,11 +1418,11 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
       case "CREATE_AND_START_QUEUE": {
         const a = e.payload;
         if (a && Array.isArray(a.groupIds) && a.postId) {
-          const n = await K(), c = typeof a.delaySec == "number" && a.delaySec >= 0 ? a.delaySec : 0;
+          const i = await K(), c = typeof a.delaySec == "number" && a.delaySec >= 0 ? a.delaySec : 0;
           await ve({
-            queue: { ...n.queue, delayBetweenItemsSec: c }
+            queue: { ...i.queue, delayBetweenItemsSec: c }
           });
-          const l = await W();
+          const l = await x();
           if (l)
             try {
               await chrome.windows.remove(l);
@@ -1398,19 +1430,19 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
             }
           if (await J(null), await v(null), a.groups && a.groups.length > 0)
             try {
-              const f = await R(), m = new Map(f.map((p) => [p.groupId ? p.groupId.toLowerCase() : p.id.toLowerCase(), p]));
+              const f = await R(), g = new Map(f.map((p) => [p.groupId ? p.groupId.toLowerCase() : p.id.toLowerCase(), p]));
               for (const p of a.groups) {
                 const I = p.groupId ? p.groupId.toLowerCase() : p.id.toLowerCase();
-                m.has(I) || (f.push(p), m.set(I, p));
+                g.has(I) || (f.push(p), g.set(I, p));
               }
-              await ne(f);
+              await ie(f);
             } catch (f) {
               console.warn("[AGP:Worker] Error syncing groups in CREATE_AND_START_QUEUE:", f);
             }
           if (a.post)
             try {
               const f = await z();
-              await Me([a.post, ...f.filter((m) => m.id !== a.post.id)]);
+              await Me([a.post, ...f.filter((g) => g.id !== a.post.id)]);
             } catch (f) {
               console.warn("[AGP:Worker] Error syncing post in CREATE_AND_START_QUEUE:", f);
             }
@@ -1430,16 +1462,16 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "STOP_QUEUE": {
-        const a = await W(), n = await j();
+        const a = await x(), i = await j();
         if (a) {
           try {
             await chrome.windows.remove(a);
           } catch {
           }
           await J(null), await v(null);
-        } else if (n) {
+        } else if (i) {
           try {
-            await chrome.tabs.remove(n);
+            await chrome.tabs.remove(i);
           } catch {
           }
           await v(null);
@@ -1458,20 +1490,20 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "MARK_AS_POSTED": {
-        const a = await y(), n = e.payload, c = (n == null ? void 0 : n.itemId) || a.currentItemId;
+        const a = await y(), i = e.payload, c = (i == null ? void 0 : i.itemId) || a.currentItemId;
         if (!c) {
           o({ success: !1, error: "No active item to mark as posted" });
           return;
         }
         await Ie(c);
-        const l = (n == null ? void 0 : n.additionalItemIds) || [];
+        const l = (i == null ? void 0 : i.additionalItemIds) || [];
         if (Array.isArray(l) && l.length > 0) {
           for (const f of l)
             if (f && f !== c)
               try {
                 await Ie(f);
-              } catch (m) {
-                console.warn(`[AGP:Worker] Error marking additional item ${f} as posted:`, m);
+              } catch (g) {
+                console.warn(`[AGP:Worker] Error marking additional item ${f} as posted:`, g);
               }
           console.log(`[AGP:Worker] Multi-group cross-post: marked ${l.length} extra groups as POSTED.`);
         }
@@ -1479,23 +1511,23 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         }), Y("POST_MARKED_POSTED", { itemId: c, additionalCount: l.length }).catch(() => {
         });
         const d = await K();
-        a.isPaused || (await D({ ...a, isRunning: !0 }), d.queue.delayBetweenItemsSec > 0 && await it(d.queue.delayBetweenItemsSec), await U()), o({ success: !0 });
+        a.isPaused || (await D({ ...a, isRunning: !0 }), d.queue.delayBetweenItemsSec > 0 && await nt(d.queue.delayBetweenItemsSec), await U()), o({ success: !0 });
         break;
       }
       case "SKIP_CURRENT_ITEM": {
-        const a = await y(), n = e.payload, c = (n == null ? void 0 : n.itemId) || a.currentItemId;
+        const a = await y(), i = e.payload, c = (i == null ? void 0 : i.itemId) || a.currentItemId;
         if (!c) {
           o({ success: !1, error: "No active item to skip" });
           return;
         }
-        const l = (n == null ? void 0 : n.reason) || "Auto-skipped (posting unavailable or wrong group)";
-        await we(c, l), await Y("POST_SKIPPED", { itemId: c, reason: l }), a.isPaused || (await D({ ...a, isRunning: !0 }), await U()), o({ success: !0 });
+        const l = (i == null ? void 0 : i.reason) || "Auto-skipped (posting unavailable or wrong group)";
+        await me(c, l), await Y("POST_SKIPPED", { itemId: c, reason: l }), a.isPaused || (await D({ ...a, isRunning: !0 }), await U()), o({ success: !0 });
         break;
       }
       case "UPDATE_QUEUE_ITEM_CAPTION": {
         const a = e.payload;
         if (a != null && a.itemId && a.caption !== void 0) {
-          const c = (await x()).map((l) => l.id === a.itemId ? { ...l, caption: a.caption } : l);
+          const c = (await W()).map((l) => l.id === a.itemId ? { ...l, caption: a.caption } : l);
           await pe(c);
         }
         o({ success: !0 });
@@ -1512,71 +1544,71 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "GET_ACTIVE_POST_FOR_TAB": {
-        const a = await W(), n = await j(), c = await y();
-        if (!!!(t.tab && (t.tab.id === n || a && t.tab.windowId === a || t.tab.id === c.activeTabId))) {
+        const a = await x(), i = await j(), c = await y();
+        if (!!!(t.tab && (t.tab.id === i || a && t.tab.windowId === a || t.tab.id === c.activeTabId))) {
           o({ success: !0, payload: null, isUserTab: !0 });
           return;
         }
-        const [d, f, m, p, I] = await Promise.all([
-          x(),
+        const [d, f, g, p, I] = await Promise.all([
+          W(),
           y(),
           R(),
           z(),
           Te()
         ]);
-        let w = f.currentItemId && d.find((E) => E.id === f.currentItemId) || null;
+        let m = f.currentItemId && d.find((b) => b.id === f.currentItemId) || null;
         const G = ((r = t.tab) == null ? void 0 : r.url) || ((s = e.payload) == null ? void 0 : s.url) || "";
-        if (!w && G) {
-          const E = m.find((C) => G.includes(C.groupId || "") || C.url && G.includes(C.url));
-          E && (w = d.find((C) => C.groupId === E.id && (C.status === "READY" || C.status === "IN_PROGRESS" || C.status === "WAITING_FOR_USER")) || null);
+        if (!m && G) {
+          const b = g.find((C) => G.includes(C.groupId || "") || C.url && G.includes(C.url));
+          b && (m = d.find((C) => C.groupId === b.id && (C.status === "READY" || C.status === "IN_PROGRESS" || C.status === "WAITING_FOR_USER")) || null);
         }
-        if (!w) {
+        if (!m) {
           o({ success: !0, payload: null });
           return;
         }
-        const g = m.find((E) => E.id === w.groupId) || null, i = p.find((E) => E.id === w.postId) || null;
+        const w = g.find((b) => b.id === m.groupId) || null, n = p.find((b) => b.id === m.postId) || null;
         let h = "";
-        if (w.caption)
-          h = q(w.caption);
-        else if (i != null && i.caption)
-          h = q(i.caption);
-        else if (i != null && i.description)
-          h = q(i.description);
-        else if (i) {
-          const E = i.templateId ? I.find((C) => C.id === i.templateId) : void 0;
-          h = q(at(i, E == null ? void 0 : E.content));
+        if (m.caption)
+          h = q(m.caption);
+        else if (n != null && n.caption)
+          h = q(n.caption);
+        else if (n != null && n.description)
+          h = q(n.description);
+        else if (n) {
+          const b = n.templateId ? I.find((C) => C.id === n.templateId) : void 0;
+          h = q(at(n, b == null ? void 0 : b.content));
         }
         h = ot(h);
         let _ = !0;
-        if (g && G)
-          if (!!(t.tab && (t.tab.id === c.activeTabId || t.tab.id === n || a && t.tab.windowId === a)))
+        if (w && G)
+          if (!!(t.tab && (t.tab.id === c.activeTabId || t.tab.id === i || a && t.tab.windowId === a)))
             _ = !0;
           else {
-            const C = (g.groupId || "").replace(/^grp_/, "").toLowerCase().trim(), oe = (g.url || "").toLowerCase().replace(/^https?:\/\/(www\.|m\.|web\.)?/, "").replace(/\/$/, ""), le = G.toLowerCase().replace(/^https?:\/\/(www\.|m\.|web\.)?/, "").replace(/\/$/, ""), ke = C ? le.includes(C) : !1, Ne = oe ? le.includes(oe) || oe.includes(le) : !1;
+            const C = (w.groupId || "").replace(/^grp_/, "").toLowerCase().trim(), oe = (w.url || "").toLowerCase().replace(/^https?:\/\/(www\.|m\.|web\.)?/, "").replace(/\/$/, ""), le = G.toLowerCase().replace(/^https?:\/\/(www\.|m\.|web\.)?/, "").replace(/\/$/, ""), ke = C ? le.includes(C) : !1, Ne = oe ? le.includes(oe) || oe.includes(le) : !1;
             (C || oe) && (_ = !!(ke || Ne));
           }
-        const P = d.findIndex((E) => E.id === w.id) + 1, A = d.filter((E) => E.status === "POSTED").length, T = d.filter((E) => E.id !== w.id && (E.status === "READY" || E.status === "PENDING")).slice(0, 30).map((E) => ({
-          id: E.id,
-          groupId: E.groupId,
-          groupName: E.groupName,
-          groupUrl: E.groupUrl
-        })), L = await K(), ue = ((u = L == null ? void 0 : L.queue) == null ? void 0 : u.multiGroupBatchSize) || 9, B = {
-          queueItem: w,
-          group: g,
-          post: i,
+        const P = d.findIndex((b) => b.id === m.id) + 1, A = d.filter((b) => b.status === "POSTED").length, T = d.filter((b) => b.id !== m.id && (b.status === "READY" || b.status === "PENDING")).slice(0, 30).map((b) => ({
+          id: b.id,
+          groupId: b.groupId,
+          groupName: b.groupName,
+          groupUrl: b.groupUrl
+        })), L = await K(), ue = ((u = L == null ? void 0 : L.queue) == null ? void 0 : u.multiGroupBatchSize) || 9, Q = {
+          queueItem: m,
+          group: w,
+          post: n,
           caption: h,
           formattedPost: h,
-          media: w.media || (i == null ? void 0 : i.images) || [],
+          media: m.media || (n == null ? void 0 : n.images) || [],
           queueIndex: P > 0 ? P : 1,
           totalQueueItems: d.length,
           postedCount: A,
           isGroupMatch: _,
-          expectedGroupName: g ? g.name : "Expected Group",
-          expectedGroupUrl: g ? g.url : "",
+          expectedGroupName: w ? w.name : "Expected Group",
+          expectedGroupUrl: w ? w.url : "",
           upcomingQueueItems: T,
           multiGroupBatchSize: ue
         };
-        o({ success: !0, payload: B });
+        o({ success: !0, payload: Q });
         break;
       }
       case "OPEN_DASHBOARD": {
@@ -1586,22 +1618,22 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
           (await fetch(l, { method: "HEAD" })).ok && (a = "dist/src/pages/dashboard/index.html");
         } catch {
         }
-        const n = chrome.runtime.getURL(a), c = await chrome.tabs.query({ url: n });
-        c.length > 0 && c[0].id ? await chrome.tabs.update(c[0].id, { active: !0 }) : await chrome.tabs.create({ url: n, active: !0 }), o({ success: !0 });
+        const i = chrome.runtime.getURL(a), c = await chrome.tabs.query({ url: i });
+        c.length > 0 && c[0].id ? await chrome.tabs.update(c[0].id, { active: !0 }) : await chrome.tabs.create({ url: i, active: !0 }), o({ success: !0 });
         break;
       }
       case "FOCUS_POSTING_TAB":
       case "FOCUS_ACTIVE_POSTING_TAB": {
-        const a = await W(), n = await j();
+        const a = await x(), i = await j();
         if (a)
           try {
             await chrome.windows.update(a, { focused: !0 });
           } catch {
           }
-        if (n)
+        if (i)
           try {
-            await chrome.tabs.update(n, { active: !0 });
-            const c = await chrome.tabs.get(n);
+            await chrome.tabs.update(i, { active: !0 });
+            const c = await chrome.tabs.get(i);
             c.windowId && await chrome.windows.update(c.windowId, { focused: !0 });
           } catch {
           }
@@ -1609,14 +1641,14 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         break;
       }
       case "GET_DEBUG_METRICS": {
-        const a = await be();
+        const a = await Ee();
         o({ success: !0, debugMetrics: a.debugMetrics || null });
         break;
       }
       /* ================= AUTO-JOINER HANDLERS ================= */
       case "START_AUTO_JOIN": {
-        const a = e.payload || {}, n = Ye(a.searchUrl || ""), c = {
-          searchUrl: n,
+        const a = e.payload || {}, i = Ye(a.searchUrl || ""), c = {
+          searchUrl: i,
           delaySec: typeof a.delaySec == "number" ? Math.max(0, a.delaySec) : 0,
           maxGroups: typeof a.maxGroups == "number" ? a.maxGroups : 0,
           autoAnswerQuestions: a.autoAnswerQuestions !== !1,
@@ -1626,7 +1658,7 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         };
         await Ke(c), await he({
           status: "SEARCHING",
-          searchUrl: n,
+          searchUrl: i,
           query: "",
           totalFound: 0,
           joinedCount: 0,
@@ -1650,28 +1682,28 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         const l = await chrome.tabs.query({ url: ["*://*.facebook.com/*", "*://facebook.com/*"] });
         let d = l.find((f) => f.url && f.url.includes("/search"));
         if (!d && l.length > 0 && (d = l[0]), d && d.id) {
-          if (await chrome.tabs.update(d.id, { url: n, active: !0 }), d.windowId)
+          if (await chrome.tabs.update(d.id, { url: i, active: !0 }), d.windowId)
             try {
               await chrome.windows.update(d.windowId, { focused: !0 });
             } catch {
             }
         } else
-          d = await chrome.tabs.create({ url: n, active: !0 });
-        await S.info("background", `Started Auto-Join on: ${n}`), o({ success: !0, tabId: d == null ? void 0 : d.id, searchUrl: n });
+          d = await chrome.tabs.create({ url: i, active: !0 });
+        await S.info("background", `Started Auto-Join on: ${i}`), o({ success: !0, tabId: d == null ? void 0 : d.id, searchUrl: i });
         break;
       }
       case "PAUSE_AUTO_JOIN": {
         const a = await chrome.tabs.query({ url: ["*://*.facebook.com/*", "*://facebook.com/*"] });
-        for (const n of a)
-          n.id && chrome.tabs.sendMessage(n.id, { type: "PAUSE_AUTO_JOIN" }).catch(() => {
+        for (const i of a)
+          i.id && chrome.tabs.sendMessage(i.id, { type: "PAUSE_AUTO_JOIN" }).catch(() => {
           });
         o({ success: !0 });
         break;
       }
       case "RESUME_AUTO_JOIN": {
         const a = await chrome.tabs.query({ url: ["*://*.facebook.com/*", "*://facebook.com/*"] });
-        for (const n of a)
-          n.id && chrome.tabs.sendMessage(n.id, { type: "RESUME_AUTO_JOIN" }).catch(() => {
+        for (const i of a)
+          i.id && chrome.tabs.sendMessage(i.id, { type: "RESUME_AUTO_JOIN" }).catch(() => {
           });
         o({ success: !0 });
         break;
@@ -1679,14 +1711,14 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
       case "STOP_AUTO_JOIN": {
         await chrome.storage.local.remove("agp_pending_auto_join");
         const a = await chrome.tabs.query({ url: ["*://*.facebook.com/*", "*://facebook.com/*"] });
-        for (const n of a)
-          n.id && chrome.tabs.sendMessage(n.id, { type: "STOP_AUTO_JOIN" }).catch(() => {
+        for (const i of a)
+          i.id && chrome.tabs.sendMessage(i.id, { type: "STOP_AUTO_JOIN" }).catch(() => {
           });
         o({ success: !0 });
         break;
       }
       case "GET_AUTO_JOIN_STATE": {
-        const a = await Be();
+        const a = await Qe();
         o({ success: !0, state: a });
         break;
       }
@@ -1698,15 +1730,15 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
       case "AUTO_JOIN_SAVE_GROUPS": {
         const a = e.payload;
         if (a && a.group) {
-          const n = await R();
-          if (!n.some(
+          const i = await R();
+          if (!i.some(
             (l) => {
               var d;
               return l.groupId && l.groupId.toLowerCase() === ((d = a.group.groupId) == null ? void 0 : d.toLowerCase()) || l.url && a.group.url && l.url.toLowerCase() === a.group.url.toLowerCase();
             }
           )) {
-            const l = [...n, a.group];
-            await ne(l), await S.success("background", `Auto-joined group saved: "${a.group.name}" (Ready for posting)`), $("Facebook Group Added", `"${a.group.name}" is now saved and ready for posting.`);
+            const l = [...i, a.group];
+            await ie(l), await S.success("background", `Auto-joined group saved: "${a.group.name}" (Ready for posting)`), $("Facebook Group Added", `"${a.group.name}" is now saved and ready for posting.`);
           }
         }
         o({ success: !0 });
@@ -1720,18 +1752,18 @@ chrome.runtime.onMessage.addListener((e, t, o) => ((async () => {
         o({ success: !1, error: "Unknown message type" });
     }
   } catch (a) {
-    const n = a instanceof Error ? a.message : String(a);
-    console.error("[AGP:Background] Handler error:", n), o({ success: !1, error: n });
+    const i = a instanceof Error ? a.message : String(a);
+    console.error("[AGP:Background] Handler error:", i), o({ success: !1, error: i });
   }
 })(), !0));
 var _e;
 typeof chrome < "u" && ((_e = chrome.windows) != null && _e.onRemoved) && chrome.windows.onRemoved.addListener(async (e) => {
-  const t = await W();
+  const t = await x();
   if (e === t) {
     console.log("[AGP:Worker] Dedicated posting automation window closed. Keeping queue active without auto-pausing."), await J(null), await v(null);
     const o = await y();
     o.isRunning && !o.isPaused && (console.log("[AGP:Worker] Queue is running; continuing next queue item..."), await U());
-  } else e === Q && (console.log("[AGP:Worker] Dedicated discovery window closed."), Q = null);
+  } else e === B && (console.log("[AGP:Worker] Dedicated discovery window closed."), B = null);
 });
 chrome.tabs.onRemoved.addListener(async (e) => {
   const t = await j();
@@ -1741,7 +1773,7 @@ chrome.tabs.onRemoved.addListener(async (e) => {
     o.isRunning && !o.isPaused && setTimeout(async () => {
       const r = await y();
       if (r.isRunning && !r.isPaused) {
-        const s = await x();
+        const s = await W();
         fe(s) && (console.log("[AGP:Worker] Tab removed during active queue. Auto-recovering to next item..."), await U());
       }
     }, 1e3);
@@ -1756,7 +1788,7 @@ async function Oe() {
       await chrome.runtime.getPlatformInfo();
     } catch {
     }
-    const t = await x(), o = fe(t);
+    const t = await W(), o = fe(t);
     if (!o && !t.some(
       (s) => s.status === "READY" || s.status === "IN_PROGRESS" || s.status === "WAITING_FOR_USER"
     )) {
@@ -1775,7 +1807,7 @@ async function Oe() {
       }
       const s = r.startedAt ? Date.now() - r.startedAt : 0;
       if (s > 75e3) {
-        console.warn(`[AGP:Watchdog] Item ${r.id} stalled for ${Math.round(s / 1e3)}s (>75s). Auto-skipping to keep queue flowing...`), await we(r.id, "Watchdog auto-recovery: Response took too long (>75s)"), await U();
+        console.warn(`[AGP:Watchdog] Item ${r.id} stalled for ${Math.round(s / 1e3)}s (>75s). Auto-skipping to keep queue flowing...`), await me(r.id, "Watchdog auto-recovery: Response took too long (>75s)"), await U();
         return;
       }
       if (e.activeTabId)

@@ -45,6 +45,55 @@ import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES } from '../utils/constants';
 
 console.log('[AGP:Background] Service Worker starting with Group Discovery...');
 
+/**
+ * Mobile (Kiwi Browser / Android) action handler:
+ * Desktop Chrome displays floating popups reliably via default_popup.
+ * Kiwi Browser on Android frequently fails to spawn or crashes floating popups.
+ * On mobile/Android environments, clearing the popup enables chrome.action.onClicked,
+ * which opens the extension UI directly in an active browser tab 100% reliably.
+ */
+if (typeof chrome !== 'undefined' && chrome.action) {
+  const configureMobileAction = () => {
+    const isMobile = typeof navigator !== 'undefined' && /android|iphone|ipad|mobile/i.test(navigator.userAgent);
+    if (chrome.runtime?.getPlatformInfo) {
+      chrome.runtime.getPlatformInfo((info) => {
+        if (info?.os === 'android' || isMobile) {
+          try {
+            chrome.action.setPopup({ popup: '' }).catch(() => {});
+          } catch (_) {}
+        }
+      });
+    } else if (isMobile) {
+      try {
+        chrome.action.setPopup({ popup: '' }).catch(() => {});
+      } catch (_) {}
+    }
+  };
+
+  configureMobileAction();
+
+  if (chrome.action.onClicked) {
+    chrome.action.onClicked.addListener(async () => {
+      console.log('[AGP:Background] Extension action tapped; launching mobile tab...');
+      const targetUrl = chrome.runtime.getURL('src/pages/popup/index.html');
+      try {
+        const existingTabs = await chrome.tabs.query({});
+        const found = existingTabs.find(t => t.url && t.url.includes('/pages/popup/index.html'));
+        if (found?.id) {
+          await chrome.tabs.update(found.id, { active: true });
+        } else {
+          await chrome.tabs.create({ url: targetUrl, active: true });
+        }
+      } catch (err) {
+        console.error('[AGP:Background] Failed to switch/create popup tab:', err);
+        try {
+          await chrome.tabs.create({ url: targetUrl, active: true });
+        } catch (_) {}
+      }
+    });
+  }
+}
+
 // Lifecycle installation
 chrome.runtime.onInstalled.addListener(async (details) => {
   console.log('[AGP:Background] Extension installed/updated:', details.reason);

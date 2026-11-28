@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "3fe52de91b1859736b9509cb05e1f6d59dda7c15",
-  "shortSha": "3fe52de",
-  "message": "build: update mobile release archives and dist bundles",
-  "commitDate": "2026-11-28T15:55:35+06:00",
-  "builtAt": "2026-11-28T10:10:14.277Z"
+  "commitSha": "7cd46dddd9040b904bf315147a66dd708332d72e",
+  "shortSha": "7cd46dd",
+  "message": "fix(mobile): add root assets sync, popup error boundary, and full dashboard fallback",
+  "commitDate": "2026-11-28T16:10:42+06:00",
+  "builtAt": "2026-11-28T10:14:36.272Z"
 }
