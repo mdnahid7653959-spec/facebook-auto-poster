@@ -1,0 +1,91 @@
+{
+  "manifest_version": 3,
+  "name": "AI Group Poster",
+  "version": "1.0.0",
+  "description": "Human-in-the-loop Facebook Group posting queue assistant with AI caption generation and clipboard workflow tools.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "notifications",
+    "scripting",
+    "activeTab",
+    "clipboardWrite",
+    "clipboardRead",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.facebook.com/*",
+    "*://facebook.com/*",
+    "https://*.facebook.com/*",
+    "https://facebook.com/*",
+    "*://*.fb.com/*",
+    "*://fb.com/*",
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://github.com/*",
+    "http://127.0.0.1:3959/*",
+    "http://localhost:3959/*"
+  ],
+  "action": {
+    "default_popup": "dist/src/pages/popup/index.html",
+    "default_title": "AI Group Poster",
+    "default_icon": {
+      "16": "dist/icons/icon16.png",
+      "32": "dist/icons/icon32.png",
+      "48": "dist/icons/icon48.png",
+      "128": "dist/icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "dist/src/pages/options/index.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "dist/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://facebook.com/*"
+      ],
+      "js": [
+        "dist/facebook-content.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://facebook.com/*"
+      ],
+      "js": [
+        "dist/prevent-beforeunload.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "16": "dist/icons/icon16.png",
+    "32": "dist/icons/icon32.png",
+    "48": "dist/icons/icon48.png",
+    "128": "dist/icons/icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "dist/*",
+        "dist/icons/*",
+        "dist/assets/*"
+      ],
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://facebook.com/*"
+      ]
+    }
+  ]
+}

@@ -204,10 +204,10 @@ async function Ue() {
     await U(b.GROUPS, i);
   }
 }
-async function R(e) {
+async function N(e) {
   if (e === "all")
     return pe();
-  const t = await N(), a = be(e || (t == null ? void 0 : t.userId) || (t == null ? void 0 : t.name)), n = await ne();
+  const t = await R(), a = be(e || (t == null ? void 0 : t.userId) || (t == null ? void 0 : t.name)), n = await ne();
   if (n[a] && Array.isArray(n[a].groups) && n[a].groups.length > 0) {
     const c = n[a].groups.filter((d) => !ee(d));
     if (c.length > 0)
@@ -224,7 +224,7 @@ async function R(e) {
   return r.length > 0 ? r : [];
 }
 async function oe(e, t) {
-  const a = (e || []).filter((u) => !ee(u)), n = await N(), i = be(t || (n == null ? void 0 : n.userId) || (n == null ? void 0 : n.name)), o = await ne(), r = o[i] || {
+  const a = (e || []).filter((u) => !ee(u)), n = await R(), i = be(t || (n == null ? void 0 : n.userId) || (n == null ? void 0 : n.name)), o = await ne(), r = o[i] || {
     accountContext: i,
     accountInfo: n || { isLoggedIn: !0, name: "Facebook User", lastSyncedAt: Date.now() },
     groups: [],
@@ -291,15 +291,15 @@ async function _() {
 async function D(e) {
   await U(b.QUEUE_STATE, e);
 }
-async function Ne() {
+async function Re() {
   return O(b.HISTORY, []);
 }
-async function Re(e) {
+async function Ne(e) {
   await U(b.HISTORY, e);
 }
 async function ye(e) {
-  const t = await Ne();
-  t.unshift(e), t.length > 500 && (t.length = 500), await Re(t);
+  const t = await Re();
+  t.unshift(e), t.length > 500 && (t.length = 500), await Ne(t);
 }
 async function Le() {
   return O(b.LOGS, []);
@@ -335,7 +335,7 @@ async function Ae(e) {
   };
   return await U(b.SETTINGS, a), a;
 }
-async function N() {
+async function R() {
   return O(b.FACEBOOK_ACCOUNT, null);
 }
 async function ae(e) {
@@ -487,7 +487,7 @@ function Ve(e) {
   }), t;
 }
 async function Je(e, t, a = "READY", n, i) {
-  const [o, r] = await Promise.all([R(), j()]), u = n && n.length > 0 ? n : o, c = i || r.find((m) => m.id === t);
+  const [o, r] = await Promise.all([N(), j()]), u = n && n.length > 0 ? n : o, c = i || r.find((m) => m.id === t);
   let d = 0;
   const l = e.map((m) => {
     d++;
@@ -523,7 +523,7 @@ async function ie(e, t, a) {
   return n[i] = o, await ce(n), { queue: n, updatedItem: o };
 }
 async function je(e, t) {
-  const { queue: a, updatedItem: n } = await ie(e, "POSTED"), [i, o] = await Promise.all([R(), j()]), r = i.find((l) => l.id === n.groupId), u = o.find((l) => l.id === n.postId), c = n.startedAt ? Math.max(1, Math.round((Date.now() - n.startedAt) / 1e3)) : void 0, d = {
+  const { queue: a, updatedItem: n } = await ie(e, "POSTED"), [i, o] = await Promise.all([N(), j()]), r = i.find((l) => l.id === n.groupId), u = o.find((l) => l.id === n.postId), c = n.startedAt ? Math.max(1, Math.round((Date.now() - n.startedAt) / 1e3)) : void 0, d = {
     id: te("hist"),
     queueItemId: n.id,
     groupId: n.groupId,
@@ -540,7 +540,7 @@ async function je(e, t) {
   return await ye(d), r && (r.postCount = (r.postCount || 0) + 1, r.lastPostedAt = Date.now(), r.status = "POSTED", await oe(i)), await T.success("queue", `Post marked as POSTED for group: ${r ? r.name : n.groupId}`), n;
 }
 async function le(e, t = "User skipped") {
-  const { updatedItem: a } = await ie(e, "SKIPPED"), [n, i] = await Promise.all([R(), j()]), o = n.find((c) => c.id === a.groupId), r = i.find((c) => c.id === a.postId), u = {
+  const { updatedItem: a } = await ie(e, "SKIPPED"), [n, i] = await Promise.all([N(), j()]), o = n.find((c) => c.id === a.groupId), r = i.find((c) => c.id === a.postId), u = {
     id: te("hist"),
     queueItemId: a.id,
     groupId: a.groupId,
@@ -702,7 +702,7 @@ async function M(e) {
 }
 async function Se(e, t) {
   var w;
-  const a = (t == null ? void 0 : t.accountContext) || ((w = await N()) == null ? void 0 : w.name) || "default_account", n = await R(a), i = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map(), r = /* @__PURE__ */ new Map(), u = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const a = (t == null ? void 0 : t.accountContext) || ((w = await R()) == null ? void 0 : w.name) || "default_account", n = await N(a), i = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map(), r = /* @__PURE__ */ new Map(), u = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
   n.forEach((s) => {
     s.groupId && i.set(s.groupId.toLowerCase(), s), s.url && o.set(s.url.toLowerCase().replace(/\/$/, ""), s), s.name && r.set(u(s.name), s);
   });
@@ -902,7 +902,7 @@ async function G() {
     }), await x("Queue Completed", "All eligible items in the posting queue have been processed."), await T.success("queue", "Queue session completed successfully"), await B("QUEUE_COMPLETED", { totalProcessed: e.length });
     return;
   }
-  const [a, n] = await Promise.all([R(), j()]);
+  const [a, n] = await Promise.all([N(), j()]);
   let i = a.find(
     (s) => s.id === t.groupId || s.groupId && t.groupId && s.groupId.toLowerCase() === t.groupId.toLowerCase() || s.url && t.groupId && s.url.includes(t.groupId)
   ), o = t.groupUrl || (i == null ? void 0 : i.url) || "";
@@ -1124,7 +1124,7 @@ async function ot() {
       J = null;
     }
     if (l != null && l.success && l.payload) {
-      const p = l.payload, g = p.groups || [], f = p.profile, P = (f == null ? void 0 : f.userId) || (f == null ? void 0 : f.name) || void 0, w = await N(), s = ((f == null ? void 0 : f.name) || (w == null ? void 0 : w.name) || "").trim();
+      const p = l.payload, g = p.groups || [], f = p.profile, P = (f == null ? void 0 : f.userId) || (f == null ? void 0 : f.name) || void 0, w = await R(), s = ((f == null ? void 0 : f.name) || (w == null ? void 0 : w.name) || "").trim();
       w != null && w.name && (f != null && f.name) && w.name.trim().toLowerCase() !== f.name.trim().toLowerCase() && console.log(`[AGP:Worker] Account changed from "${w.name}" to "${f.name}". Isolated storage.`);
       const E = await Se(g, {
         syncMode: "merge",
@@ -1288,7 +1288,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
         if (r && r.id)
           return await (async () => {
             chrome.tabs.sendMessage(r.id, { type: "GET_FACEBOOK_USER_INFO" }, async (c) => {
-              const d = await R();
+              const d = await N();
               if (chrome.runtime.lastError || !c) {
                 if (chrome.scripting && r.id)
                   try {
@@ -1309,7 +1309,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
                           };
                           await ae(h), a({ success: !0, account: h });
                         } else {
-                          const h = await N();
+                          const h = await R();
                           a({ success: !0, account: h });
                         }
                       });
@@ -1317,7 +1317,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
                     return;
                   } catch {
                   }
-                const l = await N();
+                const l = await R();
                 a({ success: !0, account: l });
                 return;
               }
@@ -1333,13 +1333,13 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
                 };
                 await ae(l), a({ success: !0, account: l });
               } else {
-                const l = await N();
+                const l = await R();
                 a({ success: !0, account: l });
               }
             });
           })(), !0;
         {
-          const u = await N();
+          const u = await R();
           a({ success: !0, account: u });
         }
         break;
@@ -1347,7 +1347,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
       case "FB_USER_PROFILE_DETECTED": {
         const o = e.payload;
         if (o && o.name) {
-          const r = await N();
+          const r = await R();
           await ae({
             isLoggedIn: !0,
             name: o.name,
@@ -1396,7 +1396,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
             }
           if (await Y(null), await C(null), o.groups && o.groups.length > 0)
             try {
-              const l = await R(), m = new Map(l.map((h) => [h.groupId ? h.groupId.toLowerCase() : h.id.toLowerCase(), h]));
+              const l = await N(), m = new Map(l.map((h) => [h.groupId ? h.groupId.toLowerCase() : h.id.toLowerCase(), h]));
               for (const h of o.groups) {
                 const p = h.groupId ? h.groupId.toLowerCase() : h.id.toLowerCase();
                 m.has(p) || (l.push(h), m.set(p, h));
@@ -1506,7 +1506,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
         const [d, l, m, h, p] = await Promise.all([
           W(),
           _(),
-          R(),
+          N(),
           j(),
           _e()
         ]);
@@ -1559,8 +1559,14 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
         break;
       }
       case "OPEN_DASHBOARD": {
-        const o = chrome.runtime.getURL("src/pages/dashboard/index.html"), r = await chrome.tabs.query({ url: o });
-        r.length > 0 && r[0].id ? await chrome.tabs.update(r[0].id, { active: !0 }) : await chrome.tabs.create({ url: o, active: !0 }), a({ success: !0 });
+        let o = "src/pages/dashboard/index.html";
+        try {
+          const c = chrome.runtime.getURL("dist/src/pages/dashboard/index.html");
+          (await fetch(c, { method: "HEAD" })).ok && (o = "dist/src/pages/dashboard/index.html");
+        } catch {
+        }
+        const r = chrome.runtime.getURL(o), u = await chrome.tabs.query({ url: r });
+        u.length > 0 && u[0].id ? await chrome.tabs.update(u[0].id, { active: !0 }) : await chrome.tabs.create({ url: r, active: !0 }), a({ success: !0 });
         break;
       }
       case "FOCUS_POSTING_TAB":
@@ -1671,7 +1677,7 @@ chrome.runtime.onMessage.addListener((e, t, a) => ((async () => {
       case "AUTO_JOIN_SAVE_GROUPS": {
         const o = e.payload;
         if (o && o.group) {
-          const r = await R();
+          const r = await N();
           if (!r.some(
             (c) => {
               var d;

@@ -1306,7 +1306,15 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'OPEN_DASHBOARD': {
-          const dashboardUrl = chrome.runtime.getURL('src/pages/dashboard/index.html');
+          let dashboardPath = 'src/pages/dashboard/index.html';
+          try {
+            const rootUrl = chrome.runtime.getURL('dist/src/pages/dashboard/index.html');
+            const resp = await fetch(rootUrl, { method: 'HEAD' });
+            if (resp.ok) {
+              dashboardPath = 'dist/src/pages/dashboard/index.html';
+            }
+          } catch (_) {}
+          const dashboardUrl = chrome.runtime.getURL(dashboardPath);
           const existingTabs = await chrome.tabs.query({ url: dashboardUrl });
           if (existingTabs.length > 0 && existingTabs[0].id) {
             await chrome.tabs.update(existingTabs[0].id, { active: true });

@@ -14,8 +14,10 @@
 2. সার্চ বারে লিখুন **Kiwi Browser** এবং ইন্সটল করুন।
    *(নোট: Kiwi Browser ক্রোমিয়াম ভিত্তিক হওয়ায় এটি গুগল ক্রোম এক্সটেনশন শতভাগ সাপোর্ট করে।)*
 
-### ধাপ ২: জিপ ফাইলটি ফোনে নিন
-- আপনার কম্পিউটার থেকে `AI-Group-Poster-Mobile.zip` ফাইলটি মোবাইল ফোনে পাঠান (USB Cable, Bluetooth, WhatsApp বা Google Drive দিয়ে)।
+### ধাপ ২: এক্সটেনশন জিপ ফাইলটি ফোনে ডাউনলোড করুন
+- সরাসরি ফোনে ডাউনলোড করতে এই লিঙ্কে ক্লিক করুন:
+  👉 **[Download AI-Group-Poster-Mobile.zip](https://github.com/mdnahid7653959-spec/facebook-group-automation/raw/main/AI-Group-Poster-Mobile.zip)**
+- অথবা GitHub পেজের **Code -> Download ZIP** থেকেও নামাতে পারেন (`facebook-group-automation-main.zip`)। রুট ফোল্ডারে বিল্ট ফাইল ও `manifest.json` যুক্ত থাকায় এটিও সরাসরি Kiwi Browser-এ চলবে!
 
 ### ধাপ ৩: Kiwi Browser-এ এক্সটেনশন লোড করুন
 1. ফোনে **Kiwi Browser** ওপেন করুন।

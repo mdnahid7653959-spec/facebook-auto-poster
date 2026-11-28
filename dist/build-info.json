@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "de1b23025ee237371b6d438a55855d634ee8f306",
-  "shortSha": "de1b230",
-  "message": "feat: complete unslop UI redesign, Kiwi mobile compatibility, and slow-load auto-posting resilience",
-  "commitDate": "2026-11-28T14:11:08+06:00",
-  "builtAt": "2026-11-28T08:39:33.160Z"
+  "commitSha": "e85d74caa05c5f0a1c442dea321c933061514b3e",
+  "shortSha": "e85d74c",
+  "message": "feat: continuous unbroken queue watchdog, guaranteed message retries, and port keepalive",
+  "commitDate": "2026-11-28T14:39:58+06:00",
+  "builtAt": "2026-11-28T08:49:23.157Z"
 }

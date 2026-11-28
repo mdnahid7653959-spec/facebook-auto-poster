@@ -1,5 +1,25 @@
 # AI Group Poster — Facebook Automation Assistant
 
+## 📱 মোবাইল কিউই ব্রাউজারে ব্যবহারের উপায় (Mobile Kiwi Browser Installation)
+
+### 📥 পদ্ধতি ১ (সবচেয়ে সহজ — সরাসরি রেডি এক্সটেনশন ডাউনলোড):
+👉 **[এখানে ক্লিক করে AI-Group-Poster-Mobile.zip সরাসরি ডাউনলোড করুন](https://github.com/mdnahid7653959-spec/facebook-group-automation/raw/main/AI-Group-Poster-Mobile.zip)**
+
+### 📥 পদ্ধতি ২ (GitHub "Download ZIP" দিয়ে):
+আপনি চাইলে GitHub-এর ওপরের সবুজ **Code -> Download ZIP** থেকেও নামাতে পারেন (`facebook-group-automation-main.zip`)। রুট ফোল্ডারে বিল্ট ফাইল ও `manifest.json` যুক্ত থাকায় এটিও সরাসরি Kiwi Browser-এ লোড হবে!
+
+---
+
+### 📲 ফোনে Kiwi Browser-এ লোড করার সহজ নিয়ম (১ মিনিট):
+1. আপনার ফোনে **Kiwi Browser** ওপেন করুন।
+2. ওপরের ডানদিকের **৩টি ডট (⋮)** মেনুতে ক্লিক করে **Extensions**-এ যান (বা অ্যাড্রেসবারে লিখুন `kiwi://extensions`)।
+3. ওপরে ডানদিকের **Developer mode** টগলটি **ON** করুন।
+4. **`+ (from .zip / .crx / .user.js)`** বাটনে ক্লিক করুন।
+5. আপনার ডাউনলোড করা **`AI-Group-Poster-Mobile.zip`** (অথবা **`facebook-group-automation-main.zip`**) ফাইলটি সিলেক্ট করুন।
+6. সাথে সাথেই এক্সটেনশনটি সফলভাবে ইন্সটল হয়ে যাবে! 🎉
+
+---
+
 A production-ready Chrome / Edge browser extension designed for managing Facebook Group posting workflows through a **queue-based, human-in-the-loop process**.
 
 The extension streamlines the workflow of online merchants, community managers, and local businesses by organizing target Facebook groups, preparing rich posts, generating AI captions, maintaining an active posting queue, and offering quick-copy in-page tools.

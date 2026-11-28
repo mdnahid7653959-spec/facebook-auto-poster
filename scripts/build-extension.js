@@ -169,6 +169,59 @@ async function buildExtension() {
     builtAt: new Date().toISOString(),
   };
   fs.writeFileSync(path.resolve(distDir, 'build-info.json'), JSON.stringify(buildInfo, null, 2));
+
+  // Generate root manifest.json pointing to dist/ so GitHub "Download ZIP" loads directly in Kiwi Browser
+  const distManifest = JSON.parse(fs.readFileSync(path.resolve(distDir, 'manifest.json'), 'utf8'));
+  const rootManifest = {
+    ...distManifest,
+    action: {
+      default_popup: 'dist/src/pages/popup/index.html',
+      default_title: 'AI Group Poster',
+      default_icon: {
+        '16': 'dist/icons/icon16.png',
+        '32': 'dist/icons/icon32.png',
+        '48': 'dist/icons/icon48.png',
+        '128': 'dist/icons/icon128.png',
+      },
+    },
+    options_ui: {
+      page: 'dist/src/pages/options/index.html',
+      open_in_tab: true,
+    },
+    background: {
+      service_worker: 'dist/service-worker.js',
+      type: 'module',
+    },
+    content_scripts: [
+      {
+        matches: ['*://*.facebook.com/*', '*://facebook.com/*'],
+        js: ['dist/facebook-content.js'],
+        run_at: 'document_end',
+      },
+      {
+        matches: ['*://*.facebook.com/*', '*://facebook.com/*'],
+        js: ['dist/prevent-beforeunload.js'],
+        run_at: 'document_start',
+        world: 'MAIN',
+        all_frames: true,
+      },
+    ],
+    icons: {
+      '16': 'dist/icons/icon16.png',
+      '32': 'dist/icons/icon32.png',
+      '48': 'dist/icons/icon48.png',
+      '128': 'dist/icons/icon128.png',
+    },
+    web_accessible_resources: [
+      {
+        resources: ['dist/*', 'dist/icons/*', 'dist/assets/*'],
+        matches: ['*://*.facebook.com/*', '*://facebook.com/*'],
+      },
+    ],
+  };
+  fs.writeFileSync(path.resolve(rootDir, 'manifest.json'), JSON.stringify(rootManifest, null, 2));
+  console.log('✅ Root manifest.json generated for direct GitHub ZIP loading in Kiwi Browser');
+
   // 5. Create 100% Standards-Compliant POSIX ZIP archive for Kiwi / Lemur / Android
   console.log('📦 Step 5: Packaging mobile zip archive (AI-Group-Poster-Mobile.zip)...');
   const zipPath = path.resolve(rootDir, 'AI-Group-Poster-Mobile.zip');
