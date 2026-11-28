@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "723ba1e1d038fca44c0cf82af4bea2284f5a83a5",
-  "shortSha": "723ba1e",
-  "message": "feat: automatic 9-group batch cross-posting via Facebook Add groups option",
-  "commitDate": "2026-11-28T15:35:36+06:00",
-  "builtAt": "2026-11-28T09:43:40.621Z"
+  "commitSha": "fdfb2af2da872e8f91eb8c5e2c9598023c2a63f2",
+  "shortSha": "fdfb2af",
+  "message": "feat(mobile): dedicated Kiwi Browser packaging and Android compatibility suite",
+  "commitDate": "2026-11-28T15:44:30+06:00",
+  "builtAt": "2026-11-28T09:44:57.293Z"
 }
