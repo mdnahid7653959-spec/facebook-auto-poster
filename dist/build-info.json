@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "33b84ad5f000c0e7f880c3543f8e8b64650f67dc",
-  "shortSha": "33b84ad",
-  "message": "resilient bulk group import",
-  "commitDate": "2026-11-28T08:05:14.875Z",
-  "builtAt": "2026-11-28T08:05:47.634Z"
+  "commitSha": "de1b23025ee237371b6d438a55855d634ee8f306",
+  "shortSha": "de1b230",
+  "message": "feat: complete unslop UI redesign, Kiwi mobile compatibility, and slow-load auto-posting resilience",
+  "commitDate": "2026-11-28T14:11:08+06:00",
+  "builtAt": "2026-11-28T08:39:33.160Z"
 }

@@ -48,4 +48,20 @@ describe('Auto-Poster Slow-Load & Hydration Resilience', () => {
     expect(contentCode).not.toContain("autoSkipCurrentGroup('Group unavailable on Facebook');\n    }, 10);");
     expect(contentCode).not.toContain("autoSkipCurrentGroup('Wrong group URL detected');\n      }\n    }, 20);");
   });
+
+  it('service worker features unbroken watchdog engine with tab removal and stall auto-recovery', () => {
+    const swCode = fs.readFileSync(path.join(srcDir, 'background/service-worker.ts'), 'utf8');
+    expect(swCode).toContain('runQueueWatchdogCheck');
+    expect(swCode).toContain('timeInProgress > 75000');
+    expect(swCode).toContain('Tab removed during active queue');
+    expect(swCode).toContain('AGP_QUEUE_KEEPALIVE');
+  });
+
+  it('content script includes guaranteed message delivery retry loop and persistent keepalive port', () => {
+    const contentCode = fs.readFileSync(path.join(srcDir, 'content/facebook-content.ts'), 'utf8');
+    expect(contentCode).toContain('sendGuaranteedQueueMessage');
+    expect(contentCode).toContain("sendGuaranteedQueueMessage('MARK_AS_POSTED'");
+    expect(contentCode).toContain("sendGuaranteedQueueMessage('SKIP_CURRENT_ITEM'");
+    expect(contentCode).toContain('AGP_QUEUE_KEEPALIVE');
+  });
 });

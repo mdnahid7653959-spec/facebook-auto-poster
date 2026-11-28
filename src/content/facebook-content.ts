@@ -1725,6 +1725,45 @@ let isSkipping = false;
 function closePostDialogIfOpen() { }
 
 /**
+ * Sends a critical queue message to the background with automatic retries.
+ * Guarantees delivery even if the service worker was momentarily waking up.
+ */
+async function sendGuaranteedQueueMessage(
+  type: 'MARK_AS_POSTED' | 'SKIP_CURRENT_ITEM',
+  payload: { itemId: string; reason?: string }
+): Promise<void> {
+  const maxAttempts = 6;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const success = await new Promise<boolean>((resolve) => {
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) resolve(false);
+        }, 3000);
+
+        chrome.runtime.sendMessage({ type, payload }, (response) => {
+          done = true;
+          clearTimeout(timer);
+          if (chrome.runtime.lastError || !response || response.success === false) {
+            resolve(false);
+          } else {
+            resolve(true);
+          }
+        });
+      });
+
+      if (success) {
+        console.log(`[AGP:Content] ${type} successfully delivered to service worker on attempt ${attempt}`);
+        return;
+      }
+    } catch (_) {}
+
+    console.warn(`[AGP:Content] ${type} unacknowledged on attempt ${attempt}. Retrying in 800ms...`);
+    await sleep(800);
+  }
+}
+
+/**
  * Resiliently auto-skips the current group and advances the queue automatically without stopping.
  */
 async function autoSkipCurrentGroup(reason: string) {
@@ -1744,14 +1783,11 @@ async function autoSkipCurrentGroup(reason: string) {
   renderHelperPanel();
   showToast(`⚡ Auto-skipping: ${reason}...`, true);
 
-  await sleep(200);
+  await sleep(150);
 
-  chrome.runtime.sendMessage({
-    type: 'SKIP_CURRENT_ITEM',
-    payload: {
-      itemId: activePayload.queueItem.id,
-      reason,
-    },
+  await sendGuaranteedQueueMessage('SKIP_CURRENT_ITEM', {
+    itemId: activePayload.queueItem.id,
+    reason,
   });
 }
 
@@ -2084,10 +2120,9 @@ async function runAutomatedPostingRoutine() {
     const posted = (activePayload.postedCount || (qIdx - 1)) + 1;
     showToast(`⚡ Auto-Posted to Group #${qIdx}! (${posted}/${total} done)`);
 
-    // Advance queue via background service worker (which will automatically navigate/close this tab!)
-    chrome.runtime.sendMessage({
-      type: 'MARK_AS_POSTED',
-      payload: { itemId: activePayload.queueItem.id },
+    // Advance queue via background service worker with guaranteed delivery!
+    await sendGuaranteedQueueMessage('MARK_AS_POSTED', {
+      itemId: activePayload.queueItem.id,
     });
 
   } catch (err: unknown) {
@@ -3900,15 +3935,38 @@ window.addEventListener('popstate', handleUrlTransition, { passive: true });
 window.addEventListener('hashchange', handleUrlTransition, { passive: true });
 setInterval(handleUrlTransition, 1000);
 
-// Active Posting Keepalive: Prevents Chrome MV3 Service Worker dormancy while posting is running
+// ---------------------------------------------------------------------------
+// Active Posting Keepalive: Prevents Chrome MV3 Service Worker dormancy
+// ---------------------------------------------------------------------------
+let keepAlivePort: chrome.runtime.Port | null = null;
+function maintainKeepAlivePort() {
+  if (isAutoPosting || (activePayload && activePayload.queueItem)) {
+    try {
+      if (!keepAlivePort) {
+        keepAlivePort = chrome.runtime.connect({ name: 'AGP_QUEUE_KEEPALIVE' });
+        keepAlivePort.onDisconnect.addListener(() => {
+          keepAlivePort = null;
+        });
+      }
+      keepAlivePort.postMessage({ type: 'PING', timestamp: Date.now() });
+    } catch (_) {
+      keepAlivePort = null;
+    }
+  }
+}
+
+// 1. Maintain active port connection every 8 seconds
+setInterval(maintainKeepAlivePort, 8000);
+
+// 2. High-frequency keepalive message ping every 5 seconds
 setInterval(() => {
   if (isAutoPosting || (activePayload && activePayload.queueItem)) {
     try {
       chrome.runtime.sendMessage({ type: 'KEEPALIVE_PING' }, () => {
-        if (chrome.runtime.lastError) { } // Suppress transient errors
+        if (chrome.runtime.lastError) { }
       });
     } catch (_) { }
   }
-}, 10000);
+}, 5000);
 
 

@@ -152,6 +152,8 @@ async function runPacingDelay(delaySeconds: number): Promise<void> {
       break; // Cancel pacing if paused or stopped
     }
     await setQueueState({ ...state, pacingDelayRemaining: remaining });
+    // Reset MV3 idle timer during pacing delays
+    try { await chrome.runtime.getPlatformInfo(); } catch (_) {}
     await new Promise(r => setTimeout(r, 1000));
     remaining--;
   }
@@ -1514,44 +1516,129 @@ if (typeof chrome !== 'undefined' && chrome.windows?.onRemoved) {
   });
 }
 
-// Monitor tab removal to cleanly reset tab reference without auto-pausing
+// Monitor tab removal to cleanly reset tab reference and auto-recover queue if tab dies
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const currentTabId = await getActivePostingTabId();
   if (tabId === currentTabId) {
-    console.log('[AGP:Worker] Posting tab closed. Clearing tab reference without auto-pausing.');
+    console.log('[AGP:Worker] Posting tab closed. Checking if queue needs auto-recovery...');
     await setActivePostingTabId(null);
+    const state = await getQueueState();
+    if (state.isRunning && !state.isPaused) {
+      setTimeout(async () => {
+        const freshState = await getQueueState();
+        if (freshState.isRunning && !freshState.isPaused) {
+          const queue = await getQueue();
+          const nextItem = findNextExecutableItem(queue);
+          if (nextItem) {
+            console.log('[AGP:Worker] Tab removed during active queue. Auto-recovering to next item...');
+            await executeNextQueueItem();
+          }
+        }
+      }, 1000);
+    }
   }
 });
 
-// Keepalive & Self-Healing Watchdog Alarm (ensures queue runs continuously without sleeping/freezing)
+// ---------------------------------------------------------------------------
+// Continuous Unbroken Queue Watchdog & Self-Healing Engine
+// ---------------------------------------------------------------------------
+
+let watchdogIntervalId: ReturnType<typeof setInterval> | null = null;
+
+async function runQueueWatchdogCheck(): Promise<void> {
+  try {
+    const state = await getQueueState();
+    if (!state.isRunning || state.isPaused) return;
+
+    // Reset SW activity to prevent Chrome MV3 dormancy
+    try { await chrome.runtime.getPlatformInfo(); } catch (_) {}
+
+    const queue = await getQueue();
+    const nextItem = findNextExecutableItem(queue);
+
+    // If no executable items left, cleanly finalize the session
+    if (!nextItem) {
+      const remainingUnposted = queue.some(
+        q => q.status === 'READY' || q.status === 'IN_PROGRESS' || q.status === 'WAITING_FOR_USER'
+      );
+      if (!remainingUnposted) {
+        console.log('[AGP:Watchdog] All queue items processed. Marking session complete.');
+        await setQueueState({ ...state, isRunning: false, currentItemId: null });
+        await showNotification('Queue Completed', 'All eligible items in the posting queue have been processed.');
+        return;
+      }
+    }
+
+    // Case 1: Queue is marked running, but no item is marked current!
+    if (!state.currentItemId && nextItem) {
+      console.log('[AGP:Watchdog] Queue is active but idle. Triggering next queue item...');
+      await executeNextQueueItem();
+      return;
+    }
+
+    // Case 2: An item is active in the queue - check for stall / hang (> 75 seconds)
+    if (state.currentItemId) {
+      const currentItem = queue.find(q => q.id === state.currentItemId);
+      if (!currentItem) {
+        console.warn(`[AGP:Watchdog] Current item ${state.currentItemId} not found in queue. Advancing...`);
+        await executeNextQueueItem();
+        return;
+      }
+
+      // If item has been in progress for > 75 seconds without posting/skipping, auto-recover!
+      const timeInProgress = currentItem.startedAt ? Date.now() - currentItem.startedAt : 0;
+      if (timeInProgress > 75000) {
+        console.warn(`[AGP:Watchdog] Item ${currentItem.id} stalled for ${Math.round(timeInProgress / 1000)}s (>75s). Auto-skipping to keep queue flowing...`);
+        await recordItemSkipped(currentItem.id, 'Watchdog auto-recovery: Response took too long (>75s)');
+        await executeNextQueueItem();
+        return;
+      }
+
+      // Case 3: Check if active tab is still alive
+      if (state.activeTabId) {
+        try {
+          const tab = await chrome.tabs.get(state.activeTabId);
+          if (!tab) {
+            console.warn('[AGP:Watchdog] Active posting tab is dead. Auto-recovering next item...');
+            await setActivePostingTabId(null);
+            await executeNextQueueItem();
+          }
+        } catch {
+          console.warn('[AGP:Watchdog] Active posting tab no longer exists. Auto-recovering next item...');
+          await setActivePostingTabId(null);
+          await executeNextQueueItem();
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[AGP:Watchdog] Error in watchdog tick:', err);
+  }
+}
+
+// 1. High-frequency in-memory watchdog (runs every 5 seconds while SW is awake)
+if (!watchdogIntervalId) {
+  watchdogIntervalId = setInterval(runQueueWatchdogCheck, 5000);
+}
+
+// 2. Alarm watchdog fallback (wakes up the SW if it goes dormant)
 try {
-  chrome.alarms.create('AGP_QUEUE_WATCHDOG', { periodInMinutes: 0.25 });
+  chrome.alarms.create('AGP_QUEUE_WATCHDOG', { periodInMinutes: 1 });
 } catch (_) {}
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'AGP_QUEUE_WATCHDOG') {
-    try {
-      const state = await getQueueState();
-      // If queue is marked running and NOT paused by user
-      if (state.isRunning && !state.isPaused) {
-        const queue = await getQueue();
-        const nextItem = findNextExecutableItem(queue);
-        if (nextItem) {
-          const currentItem = state.currentItemId ? queue.find(q => q.id === state.currentItemId) : null;
-          // Auto-recover if an item has been stuck or stalled for > 45 seconds
-          if (currentItem && currentItem.startedAt && Date.now() - currentItem.startedAt > 45000) {
-            console.warn(`[AGP:Watchdog] Item ${currentItem.id} stalled for >45s. Auto-skipping to keep queue flowing...`);
-            await recordItemSkipped(currentItem.id, 'Watchdog auto-recovery: Response took too long');
-            await executeNextQueueItem();
-          } else if (!state.currentItemId) {
-            console.log('[AGP:Watchdog] Queue is active. Triggering next queue item...');
-            await executeNextQueueItem();
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('[AGP:Watchdog] Watchdog check error:', err);
-    }
+    await runQueueWatchdogCheck();
+  }
+});
+
+// 3. Persistent Port Keepalive Listener (Prevents MV3 dormancy during active runs)
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === 'AGP_QUEUE_KEEPALIVE') {
+    port.onMessage.addListener(async () => {
+      try {
+        port.postMessage({ type: 'PONG', timestamp: Date.now() });
+      } catch (_) {}
+    });
   }
 });
 
