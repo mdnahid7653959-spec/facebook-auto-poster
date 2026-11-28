@@ -761,7 +761,7 @@ export const PopupApp: React.FC = () => {
       if (target?.id) {
         await chrome.tabs.update(target.id, { active: true });
         if (target.windowId) {
-          try { await chrome.windows.update(target.windowId, { focused: true }); } catch (_) {}
+          try { await chrome.windows.update(target.windowId, { focused: true }); } catch (_) { }
         }
       }
     }
@@ -783,7 +783,7 @@ export const PopupApp: React.FC = () => {
           setHasGithubUpdate(false);
         }
       }
-    }).catch(() => {});
+    }).catch(() => { });
 
     loadData();
 
@@ -1230,7 +1230,7 @@ export const PopupApp: React.FC = () => {
       if (queueState.activeTabId && typeof chrome !== 'undefined' && chrome.tabs) {
         try {
           await chrome.tabs.remove(queueState.activeTabId);
-        } catch {}
+        } catch { }
       }
 
       // Check for next eligible item
@@ -1366,18 +1366,18 @@ export const PopupApp: React.FC = () => {
 
   const activeGroup = activeItem
     ? groups.find(
-        g => g.id === activeItem.groupId || g.groupId === activeItem.groupId || (g.url && activeItem.groupId && g.url.includes(activeItem.groupId))
-      ) || {
-        id: activeItem.groupId,
-        name: activeItem.groupName || queueState.expectedGroupName || 'Facebook Group',
-        url: activeItem.groupUrl || queueState.expectedGroupUrl || `https://www.facebook.com/groups/${activeItem.groupId}/`,
-        privacy: 'PUBLIC' as const,
-        enabled: true,
-        status: 'READY' as const,
-        postCount: 0,
-        createdAt: 0,
-        updatedAt: 0,
-      }
+      g => g.id === activeItem.groupId || g.groupId === activeItem.groupId || (g.url && activeItem.groupId && g.url.includes(activeItem.groupId))
+    ) || {
+      id: activeItem.groupId,
+      name: activeItem.groupName || queueState.expectedGroupName || 'Facebook Group',
+      url: activeItem.groupUrl || queueState.expectedGroupUrl || `https://www.facebook.com/groups/${activeItem.groupId}/`,
+      privacy: 'PUBLIC' as const,
+      enabled: true,
+      status: 'READY' as const,
+      postCount: 0,
+      createdAt: 0,
+      updatedAt: 0,
+    }
     : null;
 
   const activePost = activeItem ? posts.find(p => p.id === activeItem.postId) || posts[0] || null : null;
@@ -1387,14 +1387,14 @@ export const PopupApp: React.FC = () => {
 
   const lastSyncedFormatted = account?.lastSyncedAt || discoveryProgress.lastDiscoveredAt
     ? new Date(account?.lastSyncedAt || discoveryProgress.lastDiscoveredAt!).toLocaleString('en-US', {
-        month: 'numeric',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true,
-      })
+      month: 'numeric',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    })
     : null;
 
   const isMobileViewport =
@@ -1405,11 +1405,10 @@ export const PopupApp: React.FC = () => {
 
   return (
     <div
-      className={`${
-        isMobileViewport
-          ? 'w-full min-h-[100dvh] h-[100dvh] max-w-full'
-          : 'w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px]'
-      } bg-surface-bg text-ink-primary font-sans select-none flex flex-col relative overflow-hidden`}
+      className={`${isMobileViewport
+        ? 'w-full min-h-[100dvh] h-[100dvh] max-w-full'
+        : 'w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px]'
+        } bg-surface-bg text-ink-primary font-sans select-none flex flex-col relative overflow-hidden`}
     >
       {/* Toast Alert */}
       {toastMessage && (
@@ -1503,11 +1502,10 @@ export const PopupApp: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('my-groups')}
-              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
-                activeTab === 'my-groups'
-                  ? 'border-accent-soft text-ink-primary'
-                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
-              }`}
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${activeTab === 'my-groups'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
+                }`}
             >
               <Users size={14} strokeWidth={1.5} />
               <span>My groups</span>
@@ -1519,11 +1517,10 @@ export const PopupApp: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('auto-join')}
-              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
-                activeTab === 'auto-join'
-                  ? 'border-accent-soft text-ink-primary'
-                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
-              }`}
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${activeTab === 'auto-join'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
+                }`}
             >
               <Zap size={14} strokeWidth={1.5} />
               <span>Auto-join</span>
@@ -1535,11 +1532,10 @@ export const PopupApp: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('import-links')}
-              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${
-                activeTab === 'import-links'
-                  ? 'border-accent-soft text-ink-primary'
-                  : 'border-transparent text-ink-muted hover:text-ink-secondary'
-              }`}
+              className={`flex-1 h-10 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors duration-150 ${activeTab === 'import-links'
+                ? 'border-accent-soft text-ink-primary'
+                : 'border-transparent text-ink-muted hover:text-ink-secondary'
+                }`}
             >
               <ListPlus size={14} strokeWidth={1.5} />
               <span>Bulk add</span>
@@ -1560,11 +1556,10 @@ export const PopupApp: React.FC = () => {
                   </div>
                 </div>
                 <span
-                  className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-md border flex-shrink-0 ${
-                    selectedCount > 0
-                      ? 'bg-accent/15 text-accent-text border-accent-soft/30'
-                      : 'bg-surface-raised text-ink-muted border-hairline'
-                  }`}
+                  className={`font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-md border flex-shrink-0 ${selectedCount > 0
+                    ? 'bg-accent/15 text-accent-text border-accent-soft/30'
+                    : 'bg-surface-raised text-ink-muted border-hairline'
+                    }`}
                 >
                   {selectedCount} selected
                 </span>
@@ -1737,16 +1732,14 @@ export const PopupApp: React.FC = () => {
                             <div
                               key={group.id}
                               onClick={() => handleToggleGroup(group)}
-                              className={`group/row flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors duration-150 ${
-                                isSelected ? 'bg-accent/10' : 'hover:bg-surface-raised'
-                              }`}
+                              className={`group/row flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors duration-150 ${isSelected ? 'bg-accent/10' : 'hover:bg-surface-raised'
+                                }`}
                             >
                               <div
-                                className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-colors duration-150 ${
-                                  isSelected
-                                    ? 'bg-accent border-accent text-white'
-                                    : 'border-hairline-strong bg-surface-bg'
-                                }`}
+                                className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-colors duration-150 ${isSelected
+                                  ? 'bg-accent border-accent text-white'
+                                  : 'border-hairline-strong bg-surface-bg'
+                                  }`}
                               >
                                 {isSelected && <Check size={10} strokeWidth={2.5} />}
                               </div>
@@ -1994,8 +1987,8 @@ export const PopupApp: React.FC = () => {
                   {isStartingAutoJoin
                     ? 'Launching auto-joiner'
                     : autoJoinState.status === 'JOINING'
-                    ? 'Restart auto-join'
-                    : 'Start auto-joining in Facebook'}
+                      ? 'Restart auto-join'
+                      : 'Start auto-joining in Facebook'}
                 </span>
               </button>
 
@@ -2267,11 +2260,10 @@ export const PopupApp: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowLivePreview(prev => !prev)}
-                    className={`h-6 px-2 rounded font-medium text-[11px] flex items-center gap-1 transition-colors duration-150 ${
-                      showLivePreview
-                        ? 'bg-accent text-white'
-                        : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
-                    }`}
+                    className={`h-6 px-2 rounded font-medium text-[11px] flex items-center gap-1 transition-colors duration-150 ${showLivePreview
+                      ? 'bg-accent text-white'
+                      : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
+                      }`}
                   >
                     {showLivePreview ? <EyeOff size={11} strokeWidth={1.5} /> : <Eye size={11} strokeWidth={1.5} />}
                     <span>{showLivePreview ? 'Edit' : 'Preview'}</span>
@@ -2430,11 +2422,10 @@ export const PopupApp: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedEmojiCategory('all')}
-                      className={`px-2 py-0.5 rounded-md font-medium ${
-                        selectedEmojiCategory === 'all'
-                          ? 'bg-accent text-white'
-                          : 'bg-surface-bg text-ink-secondary border border-hairline'
-                      }`}
+                      className={`px-2 py-0.5 rounded-md font-medium ${selectedEmojiCategory === 'all'
+                        ? 'bg-accent text-white'
+                        : 'bg-surface-bg text-ink-secondary border border-hairline'
+                        }`}
                     >
                       All
                     </button>
@@ -2443,11 +2434,10 @@ export const PopupApp: React.FC = () => {
                         key={cat.category}
                         type="button"
                         onClick={() => setSelectedEmojiCategory(cat.category)}
-                        className={`px-2 py-0.5 rounded-md font-medium whitespace-nowrap ${
-                          selectedEmojiCategory === cat.category
-                            ? 'bg-accent text-white'
-                            : 'bg-surface-bg text-ink-secondary border border-hairline'
-                        }`}
+                        className={`px-2 py-0.5 rounded-md font-medium whitespace-nowrap ${selectedEmojiCategory === cat.category
+                          ? 'bg-accent text-white'
+                          : 'bg-surface-bg text-ink-secondary border border-hairline'
+                          }`}
                       >
                         {cat.category}
                       </button>
@@ -2618,11 +2608,10 @@ export const PopupApp: React.FC = () => {
                     key={sec}
                     type="button"
                     onClick={() => setDelaySec(sec)}
-                    className={`h-6 px-2 rounded text-[11px] font-medium transition-colors duration-150 ${
-                      delaySec === sec
-                        ? 'bg-accent text-white'
-                        : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
-                    }`}
+                    className={`h-6 px-2 rounded text-[11px] font-medium transition-colors duration-150 ${delaySec === sec
+                      ? 'bg-accent text-white'
+                      : 'bg-surface-bg border border-hairline text-ink-secondary hover:text-ink-primary'
+                      }`}
                   >
                     {label}
                   </button>
@@ -2676,11 +2665,10 @@ export const PopupApp: React.FC = () => {
             </h2>
 
             <span
-              className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
-                queueState.isRunning
-                  ? 'bg-semantic-positive/10 text-semantic-positive border-semantic-positive/25'
-                  : 'bg-surface-raised text-ink-muted border-hairline'
-              }`}
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${queueState.isRunning
+                ? 'bg-semantic-positive/10 text-semantic-positive border-semantic-positive/25'
+                : 'bg-surface-raised text-ink-muted border-hairline'
+                }`}
             >
               {queueState.isRunning ? 'Active' : 'Finished'}
             </span>
@@ -2790,15 +2778,15 @@ export const PopupApp: React.FC = () => {
                   {queue.length > 0 && postedCount === queue.length
                     ? 'All groups completed'
                     : queue.length > 0
-                    ? `Queue ready (${queue.length - postedCount} remaining)`
-                    : 'Queue is idle'}
+                      ? `Queue ready (${queue.length - postedCount} remaining)`
+                      : 'Queue is idle'}
                 </div>
                 <div className="text-xs text-ink-muted">
                   {queue.length > 0 && postedCount === queue.length
                     ? `Processed ${queue.length} groups`
                     : queue.length > 0
-                    ? 'Start or resume the posting queue below'
-                    : 'Select groups and compose a post to begin'}
+                      ? 'Start or resume the posting queue below'
+                      : 'Select groups and compose a post to begin'}
                 </div>
                 <div className="flex items-center justify-center gap-2 pt-1">
                   {queue.length > 0 && postedCount < queue.length && (
@@ -2840,9 +2828,8 @@ export const PopupApp: React.FC = () => {
                     return (
                       <div
                         key={item.id}
-                        className={`flex items-center gap-2 px-3 py-2 text-xs ${
-                          isCurrent ? 'bg-accent/10 font-medium text-ink-primary' : 'text-ink-secondary'
-                        }`}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs ${isCurrent ? 'bg-accent/10 font-medium text-ink-primary' : 'text-ink-secondary'
+                          }`}
                       >
                         <span className="w-5 font-mono text-[11px] text-ink-muted tabular-nums">
                           {String(idx + 1).padStart(2, '0')}
