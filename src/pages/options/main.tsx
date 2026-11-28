@@ -5,25 +5,30 @@ import { BrandMark } from '../../components/common/BrandMark';
 
 const OptionsRedirect: React.FC = () => {
   useEffect(() => {
-    if (typeof chrome !== 'undefined' && chrome.tabs) {
-      const dashboardUrl = chrome.runtime.getURL('src/pages/dashboard/index.html');
+    // Safely determine target dashboard path for both mobile Kiwi Browser and desktop Chrome
+    const currentHref = window.location.href;
+    const targetUrl = currentHref.includes('/options/')
+      ? currentHref.replace(/\/options\/index\.html.*/, '/dashboard/index.html')
+      : '../dashboard/index.html';
+
+    if (typeof chrome !== 'undefined' && chrome.tabs?.getCurrent) {
       chrome.tabs.getCurrent(tab => {
         if (tab?.id) {
-          chrome.tabs.update(tab.id, { url: dashboardUrl });
+          chrome.tabs.update(tab.id, { url: targetUrl });
         } else {
-          window.location.href = dashboardUrl;
+          window.location.href = targetUrl;
         }
       });
     } else {
-      window.location.href = '../dashboard/index.html';
+      window.location.href = targetUrl;
     }
   }, []);
 
   return (
-    <div className="flex items-center justify-center h-screen bg-surface-bg text-ink-secondary">
+    <div className="flex items-center justify-center min-h-[100dvh] bg-surface-bg text-ink-secondary p-4">
       <div className="text-center space-y-3">
         <BrandMark size={36} className="mx-auto" />
-        <h2 className="text-sm font-medium text-ink-primary">Opening AI Group Poster</h2>
+        <h2 className="text-sm font-medium text-ink-primary">Opening AI Group Poster Dashboard</h2>
       </div>
     </div>
   );

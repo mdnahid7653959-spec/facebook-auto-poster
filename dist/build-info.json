@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "599e5a8662b4ce8eeaaca8e8df78fe2bcc48e39a",
-  "shortSha": "599e5a8",
-  "message": "feat: real-time GitHub update check and 1-click mobile zip updater in UpdateModal",
-  "commitDate": "2026-11-28T15:02:49+06:00",
-  "builtAt": "2026-11-28T09:34:40.197Z"
+  "commitSha": "723ba1e1d038fca44c0cf82af4bea2284f5a83a5",
+  "shortSha": "723ba1e",
+  "message": "feat: automatic 9-group batch cross-posting via Facebook Add groups option",
+  "commitDate": "2026-11-28T15:35:36+06:00",
+  "builtAt": "2026-11-28T09:43:40.621Z"
 }

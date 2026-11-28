@@ -1,0 +1,48 @@
+{
+  "packageName": "AI-Group-Poster-Kiwi.zip",
+  "outputPath": "dist/mobile/AI-Group-Poster-Kiwi.zip",
+  "fileCount": 19,
+  "uncompressedBytes": 909312,
+  "compressedBytes": 241533,
+  "uncompressedKb": "888.0 KB",
+  "compressedKb": "235.9 KB",
+  "sha256": "e30beb9f4f24d1e79bb2a10e012f4aa375af2680b1014c12cc4440f2f4635e0c",
+  "builtAt": "2026-11-28T09:43:40.891Z",
+  "manifestVersion": 3,
+  "extensionVersion": "1.0.0",
+  "compatibility": {
+    "targetBrowser": "Kiwi Browser (Android / Lemur / Chrome MV3)",
+    "entryPathSeparators": "POSIX (/)",
+    "rootManifestVerified": true,
+    "windowsPopupsDisabledOnAndroid": true,
+    "singleTabModeEnabled": true,
+    "touchEventSupport": true,
+    "responsiveViewports": [
+      "360px",
+      "390px",
+      "430px",
+      "full-width"
+    ]
+  },
+  "entries": [
+    "manifest.json",
+    "app.webmanifest",
+    "assets/ai-service-LFwJBdvA.js",
+    "assets/dashboard-CbBVwfIW.js",
+    "assets/globals-6lIEOtXq.css",
+    "assets/globals-CD9kKZfi.js",
+    "assets/options-BTEv_uTC.js",
+    "assets/popup-Bxp0s5W6.js",
+    "build-info.json",
+    "facebook-content.js",
+    "icons/icon128.png",
+    "icons/icon16.png",
+    "icons/icon32.png",
+    "icons/icon48.png",
+    "prevent-beforeunload.js",
+    "service-worker.js",
+    "src/pages/dashboard/index.html",
+    "src/pages/options/index.html",
+    "src/pages/popup/index.html"
+  ]
+}

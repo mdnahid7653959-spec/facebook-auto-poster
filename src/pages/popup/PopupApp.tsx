@@ -1399,7 +1399,8 @@ export const PopupApp: React.FC = () => {
 
   const isMobileViewport =
     typeof window !== 'undefined' &&
-    ((typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '')) ||
+    (window.innerWidth < 420 ||
+      (typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '')) ||
       Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
 
   return (
