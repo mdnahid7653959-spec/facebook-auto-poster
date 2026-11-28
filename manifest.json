@@ -81,7 +81,9 @@
       "resources": [
         "dist/*",
         "dist/icons/*",
-        "dist/assets/*"
+        "dist/assets/*",
+        "icons/*",
+        "assets/*"
       ],
       "matches": [
         "*://*.facebook.com/*",

@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "3f299743367d00532797a193b55ffe58e4d4b79c",
-  "shortSha": "3f29974",
-  "message": "style: format popup and update mobile viewports",
-  "commitDate": "2026-11-28T15:54:39+06:00",
-  "builtAt": "2026-11-28T09:55:14.540Z"
+  "commitSha": "3fe52de91b1859736b9509cb05e1f6d59dda7c15",
+  "shortSha": "3fe52de",
+  "message": "build: update mobile release archives and dist bundles",
+  "commitDate": "2026-11-28T15:55:35+06:00",
+  "builtAt": "2026-11-28T10:10:14.277Z"
 }

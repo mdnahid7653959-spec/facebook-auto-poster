@@ -214,13 +214,22 @@ async function buildExtension() {
     },
     web_accessible_resources: [
       {
-        resources: ['dist/*', 'dist/icons/*', 'dist/assets/*'],
+        resources: ['dist/*', 'dist/icons/*', 'dist/assets/*', 'icons/*', 'assets/*'],
         matches: ['*://*.facebook.com/*', '*://facebook.com/*'],
       },
     ],
   };
   fs.writeFileSync(path.resolve(rootDir, 'manifest.json'), JSON.stringify(rootManifest, null, 2));
   console.log('✅ Root manifest.json generated for direct GitHub ZIP loading in Kiwi Browser');
+
+  // Also sync assets and icons to root so root loading resolves both relative and absolute paths
+  const rootAssets = path.resolve(rootDir, 'assets');
+  if (fs.existsSync(rootAssets)) fs.rmSync(rootAssets, { recursive: true, force: true });
+  fs.cpSync(path.resolve(distDir, 'assets'), rootAssets, { recursive: true });
+
+  const rootIcons = path.resolve(rootDir, 'icons');
+  if (fs.existsSync(rootIcons)) fs.rmSync(rootIcons, { recursive: true, force: true });
+  fs.cpSync(path.resolve(distDir, 'icons'), rootIcons, { recursive: true });
 
   // 5. Create 100% Standards-Compliant POSIX ZIP archive for Kiwi / Lemur / Android
   console.log('📦 Step 5: Packaging mobile zip archive (AI-Group-Poster-Mobile.zip)...');
