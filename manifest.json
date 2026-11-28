@@ -12,7 +12,8 @@
     "activeTab",
     "clipboardWrite",
     "clipboardRead",
-    "alarms"
+    "alarms",
+    "downloads"
   ],
   "host_permissions": [
     "*://*.facebook.com/*",

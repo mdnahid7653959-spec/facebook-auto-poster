@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "e85d74caa05c5f0a1c442dea321c933061514b3e",
-  "shortSha": "e85d74c",
-  "message": "feat: continuous unbroken queue watchdog, guaranteed message retries, and port keepalive",
-  "commitDate": "2026-11-28T14:39:58+06:00",
-  "builtAt": "2026-11-28T08:49:23.157Z"
+  "commitSha": "0e094234ec59f8f56a11bcb8ad5e8234fb85345f",
+  "shortSha": "0e09423",
+  "message": "feat: root manifest for direct GitHub ZIP loading in Kiwi Browser and mobile direct download link",
+  "commitDate": "2026-11-28T14:50:32+06:00",
+  "builtAt": "2026-11-28T09:02:08.226Z"
 }

@@ -44,9 +44,11 @@ export interface CompanionStatusResponse {
   hasUncommittedChanges?: boolean;
 }
 
-const GITHUB_REPO = 'mdnahid7653959-spec/facebook-group-automation';
-const GITHUB_BRANCH = 'main';
-const COMPANION_URL = 'http://127.0.0.1:3959';
+export const GITHUB_REPO = 'mdnahid7653959-spec/facebook-group-automation';
+export const GITHUB_BRANCH = 'main';
+export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
+export const MOBILE_ZIP_URL = `https://github.com/${GITHUB_REPO}/raw/${GITHUB_BRANCH}/AI-Group-Poster-Mobile.zip`;
+export const COMPANION_URL = 'http://127.0.0.1:3959';
 const STORAGE_KEY_COMMIT = 'fb_auto_current_commit_sha';
 const STORAGE_KEY_RELOADED_AT = 'fb_auto_last_reloaded_at';
 
@@ -344,3 +346,59 @@ export function reloadChromeExtension(): void {
     }
   });
 }
+
+/**
+ * Trigger direct download of AI-Group-Poster-Mobile.zip for mobile / Kiwi Browser
+ */
+export function downloadMobileZip(): void {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.downloads?.download) {
+      chrome.downloads.download({
+        url: MOBILE_ZIP_URL,
+        filename: 'AI-Group-Poster-Mobile.zip',
+        saveAs: false,
+      });
+      return;
+    }
+  } catch {
+    // fallback below
+  }
+
+  try {
+    const a = document.createElement('a');
+    a.href = MOBILE_ZIP_URL;
+    a.download = 'AI-Group-Poster-Mobile.zip';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch {
+    if (typeof window !== 'undefined') {
+      window.open(MOBILE_ZIP_URL, '_blank');
+    }
+  }
+}
+
+/**
+ * Open browser extensions page (e.g. chrome://extensions on Kiwi/Desktop)
+ */
+export function openExtensionsPage(): void {
+  const url = 'chrome://extensions';
+  try {
+    if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+      chrome.tabs.create({ url });
+      return;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank');
+    }
+  } catch {
+    // ignore
+  }
+}
+

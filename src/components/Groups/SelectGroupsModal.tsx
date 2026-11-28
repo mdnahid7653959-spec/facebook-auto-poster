@@ -802,6 +802,7 @@ export const SelectGroupsModal: React.FC<SelectGroupsModalProps> = ({
       <UpdateModal
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
+        onShowToast={(msg) => toast.info(msg)}
       />
     </div>
   );
