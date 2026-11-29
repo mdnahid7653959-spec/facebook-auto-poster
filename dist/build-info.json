@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "7cd46dddd9040b904bf315147a66dd708332d72e",
-  "shortSha": "7cd46dd",
-  "message": "fix(mobile): add root assets sync, popup error boundary, and full dashboard fallback",
-  "commitDate": "2026-11-28T16:10:42+06:00",
-  "builtAt": "2026-11-28T10:14:36.272Z"
+  "commitSha": "6ea860046418889835ef5f43a225ff89dba443fa",
+  "shortSha": "6ea8600",
+  "message": "feat(mobile): auto-open popup in tab on Kiwi Browser via action.onClicked",
+  "commitDate": "2026-11-28T16:15:05+06:00",
+  "builtAt": "2026-11-29T08:44:17.167Z"
 }
