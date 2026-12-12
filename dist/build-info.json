@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "4505c4b36e40aa0351badf23db12635057789212",
-  "shortSha": "4505c4b",
-  "message": "style: clean up popup HTML and update release bundles",
-  "commitDate": "2026-11-29T14:45:52+06:00",
-  "builtAt": "2026-12-12T04:58:25.933Z"
+  "commitSha": "0a7269cef4939d35c93bae6348c29f4bbe338005",
+  "shortSha": "0a7269c",
+  "message": "fix(popup,kiwi,queue): fix desktop popup 24px collapse, Kiwi mobile compatibility, and 30-40 group hangs",
+  "commitDate": "2026-12-12T10:59:31+06:00",
+  "builtAt": "2026-12-12T05:01:45.495Z"
 }
