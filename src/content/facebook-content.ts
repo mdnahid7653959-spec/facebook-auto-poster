@@ -776,6 +776,7 @@ function findOpenPostDialog(): HTMLElement | null {
   }
 
   // 2. Check for expanded in-place inline composer card or mobile m.facebook.com composer container
+  // Must have a visible Post/Submit button so closed background placeholders are never mistaken for an open dialog.
   const inlineEditors = Array.from(
     document.querySelectorAll<HTMLElement>(
       '[data-pagelet*="Composer"] div[role="textbox"][contenteditable="true"], [data-pagelet*="InlineComposer"] div[role="textbox"][contenteditable="true"], form[action*="/composer/"] textarea, div#MComposer textarea, div[data-sigil*="m-composer"] textarea, textarea[name="xc_message"], textarea[name="status"]'
@@ -787,7 +788,7 @@ function findOpenPostDialog(): HTMLElement | null {
     const parentContainer =
       ie.closest<HTMLElement>('[data-pagelet*="Composer"], [data-pagelet*="InlineComposer"], form, div#MComposer, div[data-sigil*="m-composer"], [data-mcomponent="MContainer"]') ||
       ie.parentElement;
-    if (parentContainer && isElementVisible(parentContainer)) {
+    if (parentContainer && isElementVisible(parentContainer) && containerHasPostSubmitButton(parentContainer)) {
       return parentContainer;
     }
   }
@@ -2128,6 +2129,54 @@ let isSkipping = false;
 function closePostDialogIfOpen() { }
 
 /**
+ * Detects Facebook's bottom-left toast/snackbar confirming submission or pending admin review.
+ * Only scans compact notification/status containers (never group feed cards or AI dock UI).
+ */
+function detectPostSubmissionConfirmationToast(): boolean {
+  const confirmationPhrases = [
+    'thanks for your post',
+    'submitted to group admins',
+    'submitted for approval',
+    'your post has been submitted',
+    'your post is pending',
+    'sent to group admins',
+    'পোস্টের জন্য ধন্যবাদ',
+    'পোস্টটি জমা দেওয়া হয়েছে',
+    'অ্যাডমিনের অনুমোদনের অপেক্ষায়',
+    'অনুমোদনের জন্য পাঠানো হয়েছে',
+  ];
+
+  const toastCandidates = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="status"], [role="alert"], [aria-live="polite"], div[role="region"]'
+    )
+  );
+
+  for (const el of toastCandidates) {
+    if (el.closest('#ai-group-poster-dock-root')) continue;
+    if (!isElementVisible(el)) continue;
+    const text = (el.innerText || el.textContent || '').toLowerCase();
+    if (text.length > 0 && text.length < 400 && confirmationPhrases.some(p => text.includes(p))) {
+      return true;
+    }
+  }
+
+  // Fallback: compact floating toast divs positioned outside main feed & composer dialog
+  const floatingDivs = Array.from(document.querySelectorAll<HTMLElement>('body > div div, span'));
+  for (const el of floatingDivs) {
+    if (el.closest('#ai-group-poster-dock-root, [role="feed"], [role="dialog"]')) continue;
+    const raw = (el.textContent || '').trim();
+    if (raw.length < 15 || raw.length > 220) continue;
+    const lower = raw.toLowerCase();
+    if (confirmationPhrases.some(p => lower.includes(p)) && isElementVisible(el)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Detects if Facebook is showing a temporary rate-limit or feature-block modal/alert.
  * Only inspects dialog/alert containers so normal post copy cannot trigger false positives.
  */
@@ -2505,145 +2554,184 @@ async function runAutomatedPostingRoutine() {
     }
 
     // 4. Click Submit Post button INSTANTLY as soon as ready!
+    const openedAsModal = dialog.getAttribute('role') === 'dialog' || Boolean(dialog.closest('[role="dialog"]'));
     autoPostStatus = hasVideo
       ? '⚡ Step 4/4: Video uploading & submitting post... (ভিডিও আপলোড হচ্ছে)'
       : '⚡ Step 4/4: Submitting post...';
     renderHelperPanel();
-    const timeout = hasVideo ? 90000 : 20000;
+    const timeout = hasVideo ? 90000 : 25000;
     const clicked = await findAndClickPostButton(dialog, timeout);
     if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
 
     if (!clicked) {
-      const rateBlock = detectFacebookRateLimitOrBlock();
-      if (rateBlock) {
-        pauseForRateLimit(rateBlock);
+      if (detectPostSubmissionConfirmationToast()) {
+        // Post already went through while checking button
+      } else {
+        const rateBlock = detectFacebookRateLimitOrBlock();
+        if (rateBlock) {
+          pauseForRateLimit(rateBlock);
+          return;
+        }
+        const uploadErr = checkForUploadError(dialog);
+        if (uploadErr) {
+          await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
+        } else {
+          await autoSkipCurrentGroup('Post button disabled or timed out');
+        }
         return;
       }
-      const uploadErr = checkForUploadError(dialog);
-      if (uploadErr) {
-        await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
-      } else {
-        await autoSkipCurrentGroup('Post button disabled or timed out');
-      }
-      return;
     }
 
-    // 5. Success! Wait for submission to process and modal to close
+    // 5. Success! Wait for submission to process and modal/toast confirmation
     autoPostStatus = '⚡ Post submitted! Shifting to next group...';
     renderHelperPanel();
 
     const subStart = Date.now();
     let postFinished = false;
-    const maxWaitMs = hasVideo ? 30000 : 9000;
+    let lastSubmitPing = 0;
+    const maxWaitMs = hasVideo ? 45000 : 15000;
 
-    while (Date.now() - subStart < maxWaitMs) {
-      if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+    const getDisabledSubmitState = (d: HTMLElement) => {
+      const submitButtons = Array.from(
+        d.querySelectorAll<HTMLElement>('[role="button"], button, input[type="submit"]')
+      ).filter(btn => {
+        const aria = (btn.getAttribute('aria-label') || '').toLowerCase().trim();
+        const txt = (btn.textContent || (btn instanceof HTMLInputElement ? btn.value : '') || '').toLowerCase().trim();
+        return (
+          aria === 'post' ||
+          aria === 'submit' ||
+          aria === 'publish' ||
+          aria === 'পোস্ট' ||
+          aria === 'সাবমিট' ||
+          txt === 'post' ||
+          txt === 'submit' ||
+          txt === 'publish' ||
+          txt === 'পোস্ট' ||
+          txt === 'পোস্ট করুন' ||
+          txt === 'সাবমিট'
+        );
+      });
+      const allDisabled =
+        submitButtons.length > 0 &&
+        submitButtons.every(
+          btn => btn.getAttribute('aria-disabled') === 'true' || (btn as HTMLButtonElement).disabled
+        );
+      return { hasSubmitBtn: submitButtons.length > 0, allDisabled };
+    };
 
-      const currentDialog = findOpenPostDialog();
+    const waitForSubmissionWindow = async (limitMs: number) => {
+      const winStart = Date.now();
+      while (Date.now() - winStart < limitMs) {
+        if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return 'ABORTED';
 
-      // If the post modal is closed, submission has succeeded!
-      if (!currentDialog) {
-        console.log('[AGP:AutoPost] Composer dialog closed cleanly. Post submitted successfully!');
-        postFinished = true;
-        break;
-      }
-
-      const rateBlock = detectFacebookRateLimitOrBlock();
-      if (rateBlock) {
-        pauseForRateLimit(rateBlock);
-        return;
-      }
-
-      // Check for Facebook upload error during submit
-      const uploadErr = checkForUploadError(currentDialog);
-      if (uploadErr) {
-        console.warn('[AGP:AutoPost] Post aborted due to Facebook file error:', uploadErr);
-        autoPostStatus = `❌ Upload error: ${uploadErr}`;
-        renderHelperPanel();
-        await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
-        return;
-      }
-
-      // Check if admin approval dialog or pending review confirmation appeared
-      const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
-      for (const d of allDialogs) {
-        const dText = (d.textContent || '').toLowerCase();
-        if (
-          dText.includes('pending') ||
-          dText.includes('approval') ||
-          dText.includes('admin') ||
-          dText.includes('অনুমোদনের অপেক্ষায়') ||
-          dText.includes('অনুমোদন') ||
-          dText.includes('সাবমিট করা হয়েছে') ||
-          dText.includes('আপনার পোস্টটি জমা দেওয়া হয়েছে')
-        ) {
-          const okBtn = Array.from(d.querySelectorAll<HTMLElement>('[role="button"], button')).find(b => {
-            const t = (b.textContent || '').toLowerCase().trim();
-            return t === 'done' || t === 'ok' || t === 'ঠিক আছে' || t === 'close' || t === 'বন্ধ করুন' || t === 'got it';
-          });
-          if (okBtn) {
-            okBtn.click();
-            postFinished = true;
-            break;
-          }
+        if (Date.now() - lastSubmitPing > 3000) {
+          lastSubmitPing = Date.now();
+          safeSendMessage({ type: 'KEEPALIVE_PING' });
         }
-      }
 
-      if (postFinished) break;
-      await sleep(35);
-    }
+        // Bottom-left Facebook confirmation toast (e.g. "Thanks for your post. It's been submitted to group admins for approval.")
+        if (detectPostSubmissionConfirmationToast()) {
+          console.log('[AGP:AutoPost] Facebook submission confirmation toast detected!');
+          postFinished = true;
+          return 'FINISHED';
+        }
 
-    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+        const currentDialog = findOpenPostDialog();
+        const noModalLeft = openedAsModal && !document.querySelector('[role="dialog"]');
 
-    // Verify if submission actually failed explicitly before advancing
-    if (!postFinished) {
-      const rateBlock = detectFacebookRateLimitOrBlock();
-      if (rateBlock) {
-        pauseForRateLimit(rateBlock);
-        return;
-      }
-      const remainingDialog = findOpenPostDialog();
-      if (remainingDialog) {
-        const uploadErr = checkForUploadError(remainingDialog);
+        // If the post modal closed, submission has succeeded!
+        if (!currentDialog || noModalLeft) {
+          console.log('[AGP:AutoPost] Composer dialog closed cleanly. Post submitted successfully!');
+          postFinished = true;
+          return 'FINISHED';
+        }
+
+        const rateBlock = detectFacebookRateLimitOrBlock();
+        if (rateBlock) {
+          pauseForRateLimit(rateBlock);
+          return 'ABORTED';
+        }
+
+        const uploadErr = checkForUploadError(currentDialog);
         if (uploadErr) {
-          console.warn('[AGP:AutoPost] Facebook upload error remained:', uploadErr);
-          autoPostStatus = `❌ Upload failed: ${uploadErr}`;
+          console.warn('[AGP:AutoPost] Post aborted due to Facebook file error:', uploadErr);
+          autoPostStatus = `❌ Upload error: ${uploadErr}`;
           renderHelperPanel();
           await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
-          return;
+          return 'ABORTED';
         }
 
-        // Check specifically if a Post/Submit button is disabled (do not trigger on disabled toolbar buttons)
-        const submitButtons = Array.from(
-          remainingDialog.querySelectorAll<HTMLElement>('[role="button"], button, input[type="submit"]')
-        ).filter(btn => {
-          const aria = (btn.getAttribute('aria-label') || '').toLowerCase().trim();
-          const txt = (btn.textContent || (btn instanceof HTMLInputElement ? btn.value : '') || '').toLowerCase().trim();
-          return (
-            aria === 'post' ||
-            aria === 'submit' ||
-            aria === 'publish' ||
-            aria === 'পোস্ট' ||
-            aria === 'সাবমিট' ||
-            txt === 'post' ||
-            txt === 'submit' ||
-            txt === 'publish' ||
-            txt === 'পোস্ট' ||
-            txt === 'পোস্ট করুন' ||
-            txt === 'সাবমিট'
-          );
-        });
-        const postBtnDisabled =
-          submitButtons.length > 0 &&
-          submitButtons.every(
-            btn => btn.getAttribute('aria-disabled') === 'true' || (btn as HTMLButtonElement).disabled
-          );
-        if (postBtnDisabled) {
-          console.warn('[AGP:AutoPost] Post submit button stayed disabled after submission wait');
-          autoPostStatus = '❌ Post button stayed disabled';
+        // Check if admin approval dialog or pending review modal appeared
+        const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
+        for (const d of allDialogs) {
+          const dText = (d.textContent || '').toLowerCase();
+          if (
+            dText.includes('pending') ||
+            dText.includes('approval') ||
+            dText.includes('admin') ||
+            dText.includes('অনুমোদনের অপেক্ষায়') ||
+            dText.includes('অনুমোদন') ||
+            dText.includes('সাবমিট করা হয়েছে') ||
+            dText.includes('আপনার পোস্টটি জমা দেওয়া হয়েছে')
+          ) {
+            const okBtn = Array.from(d.querySelectorAll<HTMLElement>('[role="button"], button')).find(b => {
+              const t = (b.textContent || '').toLowerCase().trim();
+              return t === 'done' || t === 'ok' || t === 'ঠিক আছে' || t === 'close' || t === 'বন্ধ করুন' || t === 'got it';
+            });
+            if (okBtn) {
+              okBtn.click();
+              postFinished = true;
+              return 'FINISHED';
+            }
+          }
+        }
+
+        await sleep(50);
+      }
+      return 'TIMEOUT';
+    };
+
+    const waitStatus = await waitForSubmissionWindow(maxWaitMs);
+    if (waitStatus === 'ABORTED' || myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
+    // If modal is still closing/submitting (button disabled while upload finishes), allow grace wait instead of false-skipping!
+    if (!postFinished) {
+      const remainingDialog = findOpenPostDialog();
+      if (remainingDialog) {
+        const { hasSubmitBtn, allDisabled } = getDisabledSubmitState(remainingDialog);
+        if (hasSubmitBtn && allDisabled) {
+          autoPostStatus = '⏳ Waiting for Facebook to finish submitting...';
           renderHelperPanel();
-          await autoSkipCurrentGroup('Post button disabled or upload blocked by Facebook');
-          return;
+          const graceStatus = await waitForSubmissionWindow(hasVideo ? 20000 : 8000);
+          if (graceStatus === 'ABORTED' || myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+        } else if (hasSubmitBtn && !allDisabled) {
+          // Submit button was still enabled -> click once cleanly as a safety retry
+          await findAndClickPostButton(remainingDialog, 4000);
+          const retryStatus = await waitForSubmissionWindow(6000);
+          if (retryStatus === 'ABORTED' || myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+        }
+
+        if (!postFinished) {
+          if (detectPostSubmissionConfirmationToast()) {
+            postFinished = true;
+          } else {
+            const postDialogAfterGrace = findOpenPostDialog();
+            if (postDialogAfterGrace) {
+              const uploadErr = checkForUploadError(postDialogAfterGrace);
+              if (uploadErr) {
+                await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
+                return;
+              }
+              const { hasSubmitBtn: stillHasBtn, allDisabled: stillDisabled } = getDisabledSubmitState(postDialogAfterGrace);
+              if (stillHasBtn && stillDisabled) {
+                console.warn('[AGP:AutoPost] Post submit button stayed disabled even after extended grace wait');
+                autoPostStatus = '❌ Post button stayed disabled';
+                renderHelperPanel();
+                await autoSkipCurrentGroup('Post button disabled or upload blocked by Facebook');
+                return;
+              }
+            }
+          }
         }
       }
     }
@@ -2691,14 +2779,16 @@ async function runAutomatedPostingRoutine() {
 async function startAutoPostingCountdown() {
   if (autoPilotPaused || isAutoPosting || !activePayload?.queueItem) return;
 
+  const myEpoch = currentExecutionEpoch;
+
   // 1. Wait adaptively for page DOM hydration before making any skip decisions!
   autoPostStatus = '⚡ Loading Facebook group (পেজ লোড হচ্ছে)...';
   renderHelperPanel();
 
   await waitForFacebookGroupSettled(15000);
 
-  // If user paused or another routine started while waiting for hydration, abort cleanly
-  if (autoPilotPaused || isAutoPosting) return;
+  // If user paused, navigated, or another routine started while waiting for hydration, abort cleanly
+  if (myEpoch !== currentExecutionEpoch || autoPilotPaused || isAutoPosting) return;
 
   // 2. Check if page is confirmed unavailable ONLY after settling
   if (isFacebookPageUnavailable()) {

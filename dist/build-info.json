@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "0a7269cef4939d35c93bae6348c29f4bbe338005",
-  "shortSha": "0a7269c",
-  "message": "fix(popup,kiwi,queue): fix desktop popup 24px collapse, Kiwi mobile compatibility, and 30-40 group hangs",
-  "commitDate": "2026-12-12T10:59:31+06:00",
-  "builtAt": "2026-12-12T05:01:45.495Z"
+  "commitSha": "134502d35394475959158f8410bf8790c2d4ac6b",
+  "shortSha": "134502d",
+  "message": "chore(mobile): point setup guide ZIP download to latest main Kiwi build",
+  "commitDate": "2026-12-12T11:02:19+06:00",
+  "builtAt": "2026-12-12T05:09:43.793Z"
 }

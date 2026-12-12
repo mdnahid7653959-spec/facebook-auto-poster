@@ -273,13 +273,30 @@ async function setActivePostingTabId(tabId: number | null): Promise<void> {
   } catch {}
 }
 
-// Single-flight lock, navigation state & memory-saving tab recycling
+// Single-flight lock, navigation state & memory-saving window/tab recycling
 let queueAdvancePromise: Promise<void> | null = null;
 let queueAdvanceStartedAt = 0;
 let tabNavigationCount = 0;
 let forceTabRecycleNext = false;
 let pendingTabPrevUrl = '';
 const recyclingTabIds = new Set<number>();
+const recyclingWindowIds = new Set<number>();
+
+async function getWindowBounds(winId: number | null): Promise<{ width: number; height: number; top: number; left: number }> {
+  const defaults = { width: 960, height: 720, top: 60, left: 60 };
+  if (!winId || !chrome.windows?.get) return defaults;
+  try {
+    const win = await chrome.windows.get(winId);
+    return {
+      width: typeof win.width === 'number' && win.width >= 360 ? win.width : defaults.width,
+      height: typeof win.height === 'number' && win.height >= 400 ? win.height : defaults.height,
+      top: typeof win.top === 'number' ? win.top : defaults.top,
+      left: typeof win.left === 'number' ? win.left : defaults.left,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 async function touchHeartbeat(tabId?: number): Promise<void> {
   try {
@@ -347,15 +364,23 @@ async function executeNextQueueItemInternal(): Promise<void> {
     const curWinId = await getActivePostingWindowId();
     const curTabId = await getActivePostingTabId();
     if (curWinId) {
+      recyclingWindowIds.add(curWinId);
+      if (curTabId) recyclingTabIds.add(curTabId);
       try {
         await chrome.windows.remove(curWinId);
       } catch {}
+      setTimeout(() => {
+        recyclingWindowIds.delete(curWinId);
+        if (curTabId) recyclingTabIds.delete(curTabId);
+      }, 3000);
       await setActivePostingWindowId(null);
       await setActivePostingTabId(null);
     } else if (curTabId) {
+      recyclingTabIds.add(curTabId);
       try {
         await chrome.tabs.remove(curTabId);
       } catch {}
+      setTimeout(() => recyclingTabIds.delete(curTabId), 3000);
       await setActivePostingTabId(null);
     }
     await setTabNavCount(0);
@@ -441,11 +466,13 @@ async function executeNextQueueItemInternal(): Promise<void> {
 
   const existingWinId = mobileMode ? null : await getActivePostingWindowId();
   let isWindowAlive = false;
+  let existingWinType: string | undefined;
   if (existingWinId && !mobileMode && chrome.windows?.get) {
     try {
       const existingWin = await chrome.windows.get(existingWinId, { populate: true });
       if (existingWin && existingWin.id) {
         isWindowAlive = true;
+        existingWinType = existingWin.type;
       }
     } catch {
       isWindowAlive = false;
@@ -456,6 +483,7 @@ async function executeNextQueueItemInternal(): Promise<void> {
 
   const existingTabId = await getActivePostingTabId();
   let oldTabToRecycle: number | null = null;
+  let oldWinToRecycle: number | null = null;
   const shouldRecycleTab = forceTabRecycleNext || (existingTabId !== null && navCount >= recycleThreshold);
   forceTabRecycleNext = false;
 
@@ -466,11 +494,12 @@ async function executeNextQueueItemInternal(): Promise<void> {
     await setTabNavCount(0);
   }
 
-  // Reuse existing automation tab across both desktop popup window and mobile/Kiwi single-window tab mode
+  // Reuse existing automation tab ONLY inside our dedicated window (desktop) or active tab (mobile/Kiwi)
   if (existingTabId && !shouldRecycleTab && (mobileMode || isWindowAlive)) {
     try {
       const tabInfo = await chrome.tabs.get(existingTabId);
-      if (tabInfo && tabInfo.id && !tabInfo.discarded) {
+      const belongsToDedicatedWin = mobileMode || (isWindowAlive && existingWinId && tabInfo.windowId === existingWinId);
+      if (tabInfo && tabInfo.id && !tabInfo.discarded && belongsToDedicatedWin) {
         // Persist expected item & activeTabId BEFORE triggering navigation so GET_ACTIVE_POST_FOR_TAB never races
         tabId = tabInfo.id;
         activePostingTabId = tabId;
@@ -492,12 +521,8 @@ async function executeNextQueueItemInternal(): Promise<void> {
         await chrome.tabs.update(tabId, { url: activeGroup.url, active: true });
         // Wait for tab navigation and redirects (e.g. www -> m.facebook.com) to settle before notifying content script
         await waitForTabReady(tabId, 12000);
-        chrome.tabs.sendMessage(tabId, { type: 'AGP_NAVIGATE_TO_GROUP', url: activeGroup.url }).catch(() => {});
-        if (!mobileMode && isWindowAlive && existingWinId && chrome.windows?.update) {
-          try {
-            await chrome.windows.update(existingWinId, { focused: true });
-          } catch {}
-        }
+        chrome.tabs.sendMessage(tabId, { type: 'AGP_NAVIGATE_TO_GROUP', url: activeGroup.url, itemId: nextItem.id }).catch(() => {});
+        // Never steal focus away from user's main browser window on every group!
       } else {
         if (tabInfo?.id && tabInfo.discarded) {
           oldTabToRecycle = tabInfo.id;
@@ -509,11 +534,11 @@ async function executeNextQueueItemInternal(): Promise<void> {
     }
   }
 
-  // If tab inside live desktop popup window was closed or recycled, recreate it inside that popup window
+  // On Desktop normal dedicated window (non-popup), we can add a fresh tab directly inside that same window.
+  // NEVER call chrome.tabs.create on a `type: 'popup'` window (Chrome forbids multiple tabs in popup windows and leaks to main window!).
   const validWinId = mobileMode ? null : await getActivePostingWindowId();
-  if (!tabId && isWindowAlive && validWinId) {
+  if (!tabId && !mobileMode && isWindowAlive && validWinId && existingWinType === 'normal') {
     try {
-      // Persist currentItemId BEFORE opening tab so immediate content-script checks match cleanly
       const preState = await getQueueState();
       await setQueueState({
         ...preState,
@@ -531,10 +556,10 @@ async function executeNextQueueItemInternal(): Promise<void> {
         url: activeGroup.url,
         active: true,
       });
-      tabId = newTab.id;
-      await setActivePostingTabId(tabId ?? null);
-      await setTabNavCount(1);
-      if (tabId) {
+      if (newTab.windowId === validWinId && newTab.id) {
+        tabId = newTab.id;
+        await setActivePostingTabId(tabId);
+        await setTabNavCount(1);
         await setQueueState({
           ...(await getQueueState()),
           activeTabId: tabId,
@@ -544,14 +569,20 @@ async function executeNextQueueItemInternal(): Promise<void> {
         await waitForTabReady(tabId, 12000);
       }
     } catch (tabErr) {
-      console.warn('[AGP:Worker] Failed to create tab inside automation window:', tabErr);
+      console.warn('[AGP:Worker] Failed to create tab inside dedicated window:', tabErr);
     }
   }
 
-  // Desktop only: create dedicated small popup window if none exists yet
-  if (!tabId && !mobileMode) {
-    try {
-      if (chrome.windows && chrome.windows.create) {
+  // Desktop only: create (or cleanly replace) dedicated separate automation window — NEVER leak into user's main browser!
+  if (!tabId && !mobileMode && chrome.windows?.create) {
+    const bounds = await getWindowBounds(existingWinId);
+    const shouldFocusInitialWindow = !isWindowAlive;
+    if (isWindowAlive && existingWinId) {
+      oldWinToRecycle = existingWinId;
+    }
+
+    for (const winType of ['popup', 'normal'] as const) {
+      try {
         const preState = await getQueueState();
         await setQueueState({
           ...preState,
@@ -566,14 +597,15 @@ async function executeNextQueueItemInternal(): Promise<void> {
 
         const win = await chrome.windows.create({
           url: activeGroup.url,
-          type: 'popup',
-          width: 960,
-          height: 720,
-          top: 60,
-          left: 60,
-          focused: true,
+          type: winType,
+          width: bounds.width,
+          height: bounds.height,
+          top: bounds.top,
+          left: bounds.left,
+          focused: shouldFocusInitialWindow,
         });
-        if (win && win.type === 'popup' && win.id) {
+
+        if (win?.id) {
           await setActivePostingWindowId(win.id);
         }
         if (win?.tabs && win.tabs.length > 0) {
@@ -582,9 +614,10 @@ async function executeNextQueueItemInternal(): Promise<void> {
           const winTabs = await chrome.tabs.query({ windowId: win.id });
           tabId = winTabs[0]?.id;
         }
-        await setActivePostingTabId(tabId ?? null);
-        await setTabNavCount(1);
+
         if (tabId) {
+          await setActivePostingTabId(tabId);
+          await setTabNavCount(1);
           await setQueueState({
             ...(await getQueueState()),
             activeTabId: tabId,
@@ -592,15 +625,16 @@ async function executeNextQueueItemInternal(): Promise<void> {
           });
           pendingTabPrevUrl = '';
           await waitForTabReady(tabId, 12000);
+          break;
         }
+      } catch (winErr) {
+        console.warn(`[AGP:Worker] Dedicated ${winType} window creation attempt failed:`, winErr);
       }
-    } catch (winErr) {
-      console.warn('[AGP:Worker] Popup window creation not supported (mobile Kiwi/Android fallback):', winErr);
     }
   }
 
-  // Mobile / Kiwi Browser: open a single dedicated standard active tab (recycled automatically every 12 groups)
-  if (!tabId) {
+  // Mobile / Kiwi Browser ONLY (or environments where chrome.windows.create is unavailable): open dedicated active tab
+  if (!tabId && (mobileMode || !chrome.windows?.create)) {
     try {
       // CRITICAL: Persist currentItemId & expectedGroup BEFORE creating tab so content script NEVER sees null or stale item
       const preState = await getQueueState();
@@ -633,11 +667,21 @@ async function executeNextQueueItemInternal(): Promise<void> {
     }
   }
 
-  // Close recycled old tab cleanly AFTER new tab is active & registered
-  if (oldTabToRecycle && oldTabToRecycle !== tabId) {
+  // Close recycled old window/tab AFTER the new dedicated window & tab are live and registered
+  const currentWinAfter = await getActivePostingWindowId();
+  if (oldWinToRecycle && oldWinToRecycle !== currentWinAfter) {
+    recyclingWindowIds.add(oldWinToRecycle);
+    if (oldTabToRecycle) recyclingTabIds.add(oldTabToRecycle);
+    chrome.windows.remove(oldWinToRecycle).catch(() => {}).finally(() => {
+      setTimeout(() => {
+        recyclingWindowIds.delete(oldWinToRecycle!);
+        if (oldTabToRecycle) recyclingTabIds.delete(oldTabToRecycle!);
+      }, 4000);
+    });
+  } else if (oldTabToRecycle && oldTabToRecycle !== tabId) {
     recyclingTabIds.add(oldTabToRecycle);
     chrome.tabs.remove(oldTabToRecycle).catch(() => {}).finally(() => {
-      setTimeout(() => recyclingTabIds.delete(oldTabToRecycle!), 3000);
+      setTimeout(() => recyclingTabIds.delete(oldTabToRecycle!), 4000);
     });
   }
 
@@ -1260,12 +1304,14 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
               queue: { ...curSettings.queue, delayBetweenItemsSec: delay },
             });
 
-            // Ensure previous window/tab is cleaned up so a fresh dedicated automation window/tab opens
+            // Ensure previous window/tab is cleaned up cleanly without firing windows.onRemoved/tabs.onRemoved recovery
             const prevWin = await getActivePostingWindowId();
             if (prevWin) {
+              recyclingWindowIds.add(prevWin);
               try {
                 await chrome.windows.remove(prevWin);
               } catch {}
+              setTimeout(() => recyclingWindowIds.delete(prevWin), 3000);
             }
             const prevTab = await getActivePostingTabId();
             if (prevTab) {
@@ -1338,15 +1384,23 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           const prevWin = await getActivePostingWindowId();
           const prevTab = await getActivePostingTabId();
           if (prevWin) {
+            recyclingWindowIds.add(prevWin);
+            if (prevTab) recyclingTabIds.add(prevTab);
             try {
               await chrome.windows.remove(prevWin);
             } catch {}
+            setTimeout(() => {
+              recyclingWindowIds.delete(prevWin);
+              if (prevTab) recyclingTabIds.delete(prevTab);
+            }, 3000);
             await setActivePostingWindowId(null);
             await setActivePostingTabId(null);
           } else if (prevTab) {
+            recyclingTabIds.add(prevTab);
             try {
               await chrome.tabs.remove(prevTab);
             } catch {}
+            setTimeout(() => recyclingTabIds.delete(prevTab), 3000);
             await setActivePostingTabId(null);
           }
           await setTabNavCount(0);
@@ -1857,18 +1911,24 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 // Clean up window references when an automation window closes - NEVER automatically pause the queue!
 if (typeof chrome !== 'undefined' && chrome.windows?.onRemoved) {
   chrome.windows.onRemoved.addListener(async (windowId) => {
+    if (recyclingWindowIds.has(windowId)) {
+      return;
+    }
     const currentWinId = await getActivePostingWindowId();
     if (windowId === currentWinId) {
       console.log('[AGP:Worker] Dedicated posting automation window closed. Keeping queue active without auto-pausing.');
       await setActivePostingWindowId(null);
       await setActivePostingTabId(null);
 
-      // If queue is running and not paused by user, seamlessly continue with next item
-      const state = await getQueueState();
-      if (state.isRunning && !state.isPaused) {
-        console.log('[AGP:Worker] Queue is running; continuing next queue item...');
-        await executeNextQueueItem();
-      }
+      // If queue is running and not paused by user, seamlessly continue in a fresh separate window
+      setTimeout(async () => {
+        if (queueAdvancePromise) return;
+        const state = await getQueueState();
+        if (state.isRunning && !state.isPaused) {
+          console.log('[AGP:Worker] Queue is running; continuing next queue item...');
+          await executeNextQueueItem();
+        }
+      }, 450);
     } else if (windowId === activeDiscoveryWindowId) {
       console.log('[AGP:Worker] Dedicated discovery window closed.');
       activeDiscoveryWindowId = null;
@@ -1888,6 +1948,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     const state = await getQueueState();
     if (state.isRunning && !state.isPaused) {
       setTimeout(async () => {
+        if (queueAdvancePromise) return;
         const freshState = await getQueueState();
         if (freshState.isRunning && !freshState.isPaused) {
           const queue = await getQueue();
@@ -1967,11 +2028,13 @@ async function runQueueWatchdogCheck(): Promise<void> {
       const effectiveStart = currentItem.startedAt || lastHb || state.sessionStartedAt || 0;
       const timeInProgress = currentItem.startedAt ? Date.now() - currentItem.startedAt : (effectiveStart ? Date.now() - effectiveStart : 0);
 
-      // Give active video uploads extra grace up to 150s while heartbeat is alive; otherwise recover at >75s
+      // Give active video/multi-photo uploads extra grace while heartbeat is alive; recover stalled/dead tabs at >75s
       const posts = await getPosts();
       const post = posts.find(p => p.id === currentItem.postId);
       const isVideoPost = Boolean(post?.images?.some(m => m.includes('video') || m.includes('data:video') || m.endsWith('.mp4')));
-      const isStalled = isVideoPost && hasFreshHeartbeat ? timeInProgress > 150000 : timeInProgress > 75000;
+      const isStalled = hasFreshHeartbeat
+        ? timeInProgress > (isVideoPost ? 180000 : 120000)
+        : timeInProgress > 75000;
 
       if (isStalled) {
         console.warn(`[AGP:Watchdog] Item ${currentItem.id} stalled for ${Math.round(timeInProgress / 1000)}s (>75s). Recycling tab & auto-skipping to keep queue flowing...`);

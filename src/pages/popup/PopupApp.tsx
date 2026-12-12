@@ -1286,13 +1286,6 @@ export const PopupApp: React.FC = () => {
         await recordItemSkipped(currentId);
       }
 
-      // Close previous tab if open
-      if (queueState.activeTabId && typeof chrome !== 'undefined' && chrome.tabs) {
-        try {
-          await chrome.tabs.remove(queueState.activeTabId);
-        } catch { }
-      }
-
       // Check for next eligible item
       const q = await getQueue();
       const next = findNextExecutableItem(q);
@@ -1312,17 +1305,24 @@ export const PopupApp: React.FC = () => {
                 height: 720,
                 top: 60,
                 left: 60,
-                focused: true,
+                focused: false,
               });
               nextTabId = win.tabs?.[0]?.id ?? null;
             } catch {
               nextTabId = null;
             }
           }
-          if (!nextTabId && chrome.tabs?.create) {
+          if (!nextTabId && (isMobileUa || !chrome.windows?.create) && chrome.tabs?.create) {
             const tab = await chrome.tabs.create({ url: grp.url, active: true });
             nextTabId = tab.id ?? null;
           }
+        }
+
+        // Close previous tab after opening the replacement
+        if (queueState.activeTabId && queueState.activeTabId !== nextTabId && typeof chrome !== 'undefined' && chrome.tabs) {
+          try {
+            await chrome.tabs.remove(queueState.activeTabId);
+          } catch { }
         }
 
         const nextState: QueueState = {

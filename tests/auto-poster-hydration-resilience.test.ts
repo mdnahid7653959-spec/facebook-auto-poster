@@ -84,6 +84,28 @@ describe('Auto-Poster Slow-Load & Hydration Resilience', () => {
     expect(mainCode).toContain('AGP_ARM_SUPPRESS_FILE_PICKER');
   });
 
+  it('keeps desktop posting isolated inside its dedicated separate window without leaking into user main browser', () => {
+    const swCode = fs.readFileSync(path.join(srcDir, 'background/service-worker.ts'), 'utf8');
+    const popupCode = fs.readFileSync(path.join(srcDir, 'pages/popup/PopupApp.tsx'), 'utf8');
+
+    expect(swCode).toContain('recyclingWindowIds');
+    expect(swCode).toContain("existingWinType === 'normal'");
+    expect(swCode).toContain('belongsToDedicatedWin');
+    expect(swCode).toContain('if (!tabId && (mobileMode || !chrome.windows?.create))');
+    expect(swCode).toContain('if (recyclingWindowIds.has(windowId)) {\n      return;\n    }');
+    expect(popupCode).toContain('if (!nextTabId && (isMobileUa || !chrome.windows?.create) && chrome.tabs?.create)');
+  });
+
+  it('detects Facebook admin-approval confirmation toasts and extends grace wait instead of false-skipping in-flight posts', () => {
+    const contentCode = fs.readFileSync(path.join(srcDir, 'content/facebook-content.ts'), 'utf8');
+
+    expect(contentCode).toContain('detectPostSubmissionConfirmationToast');
+    expect(contentCode).toContain('thanks for your post');
+    expect(contentCode).toContain('submitted to group admins');
+    expect(contentCode).toContain('containerHasPostSubmitButton(parentContainer)');
+    expect(contentCode).toContain('Waiting for Facebook to finish submitting...');
+  });
+
   it('recordItemsPostedBatch atomically marks primary and cross-posted items in a single batch', async () => {
     const store: Record<string, any> = {
       agp_queue: [
