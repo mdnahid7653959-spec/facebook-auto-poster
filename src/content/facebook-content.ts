@@ -18,17 +18,37 @@ console.log('[AGP:Content] Facebook Assistant Content Script initialized.');
 let helperContainer: HTMLElement | null = null;
 let shadowRoot: ShadowRoot | null = null;
 let activePayload: ActivePostTabPayload | null = null;
-let isCollapsed = false;
+let isCollapsed = typeof window !== 'undefined' ? window.innerWidth <= 520 : false;
 let isCaptionExpanded = false;
 let currentQueueState: any = null;
 let currentQueueStats: any = null;
 let queuePollInterval: any = null;
 let isWidgetDismissed = false;
+let currentExecutionEpoch = 0;
+
+/**
+ * Safely sends a Chrome runtime message without throwing unchecked lastError exceptions
+ * if the service worker is momentarily restarting on Android Kiwi Browser.
+ */
+function safeSendMessage(message: any, callback?: (response: any) => void) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    chrome.runtime.sendMessage(message, (res) => {
+      const err = chrome.runtime.lastError;
+      if (callback) {
+        callback(err ? null : res);
+      }
+    });
+  } catch (_) {
+    if (callback) callback(null);
+  }
+}
 
 /**
  * Completely closes the assistant dock and stops auto-posting immediately.
  */
 function closeAndStopEverything() {
+  currentExecutionEpoch++;
   if (autoPostTimer) {
     clearInterval(autoPostTimer);
     autoPostTimer = null;
@@ -38,13 +58,12 @@ function closeAndStopEverything() {
     queuePollInterval = null;
   }
   isAutoPosting = false;
+  isSkipping = false;
   autoPilotPaused = true;
   isWidgetDismissed = true;
 
   // Stop background queue execution immediately
-  try {
-    chrome.runtime.sendMessage({ type: 'STOP_QUEUE' });
-  } catch (_) { }
+  safeSendMessage({ type: 'STOP_QUEUE' });
 
   // Remove dock UI completely from DOM
   if (helperContainer) {
@@ -409,6 +428,9 @@ const COMPOSER_KEYWORDS = [
   "create a post",
   "create post",
   "write post",
+  "share something",
+  "post something",
+  "start a post",
   "start discussion",
   "write discussion",
   "what are you selling",
@@ -423,6 +445,8 @@ const COMPOSER_KEYWORDS = [
   "আপনার মনে কি চলছে",
   "কী ভাবছেন",
   "কি ভাবছেন",
+  "কিছু শেয়ার করুন",
+  "পোস্ট লিখুন",
   "আলোচনা শুরু করুন",
   "কী বিক্রি করছেন",
   "কি বিক্রি করছেন",
@@ -619,23 +643,68 @@ function findComposerTrigger(): HTMLElement | null {
     }
   }
 
-  // Layer 4: Mobile web / mbasic / m.facebook.com composer elements
+  // Layer 4: Mobile web / mbasic / m.facebook.com composer elements (strictly semantic - NEVER click generic touchables!)
   const mobileTriggers = Array.from(
     document.querySelectorAll<HTMLElement>(
-      'div[data-sigil*="m-composer"], div#MComposer, a[href*="/composer/"], textarea[name="status"], textarea[name="xc_message"], button[value="Post"], div[role="button"][data-sigil*="touchable"]'
+      'div[data-sigil*="m-composer"], div#MComposer, form[action*="/composer/"], a[href*="/composer/"], textarea[name="status"], textarea[name="xc_message"], [data-mcomponent="ServerTextArea"], button[value="Post"]'
     )
   );
   for (const mt of mobileTriggers) {
     if (isElementVisible(mt) && !isComposerBlacklisted(mt)) return mt;
   }
 
+  // Layer 5: Mobile Web / Kiwi MScreen touchable buttons ONLY when matching explicit composer text/aria
+  const touchables = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-mcomponent*="Text"], [data-sigil*="touchable"], [role="button"], a[role="button"]')
+  );
+  for (const el of touchables) {
+    if (isComposerBlacklisted(el)) continue;
+    const aria = el.getAttribute('aria-label') || '';
+    const txt = (el.textContent || '').trim();
+    const ph = el.getAttribute('placeholder') || '';
+    if ((txt.length < 100 || aria) && isComposerTextMatch(txt, aria, ph)) {
+      const target = el.closest<HTMLElement>('[role="button"], button, a') || el;
+      if (isElementVisible(target) && !isComposerBlacklisted(target)) {
+        return target;
+      }
+    }
+  }
+
   return null;
+}
+
+/**
+ * Checks whether a container holds a Post / Publish / Submit button.
+ */
+function containerHasPostSubmitButton(root: HTMLElement): boolean {
+  if (
+    root.querySelector(
+      '[aria-label="Post" i], [aria-label="Publish" i], [aria-label="পোস্ট" i], [aria-label="সাবমিট" i], div[aria-label="Next" i], [role="button"][aria-label="Post" i]'
+    )
+  ) {
+    return true;
+  }
+  return Array.from(root.querySelectorAll<HTMLElement>('[role="button"], button, input[type="submit"]')).some(b => {
+    const val = b instanceof HTMLInputElement ? (b.value || '').trim().toLowerCase() : '';
+    const t = (b.textContent || val || b.getAttribute('aria-label') || '').trim().toLowerCase();
+    return (
+      t === 'post' ||
+      t === 'publish' ||
+      t === 'submit' ||
+      t === 'submit for review' ||
+      t === 'পোস্ট' ||
+      t === 'পোস্ট করুন' ||
+      t === 'সাবমিট' ||
+      t === 'next' ||
+      t === 'পরবর্তী'
+    );
+  });
 }
 
 /**
  * Detects if the Facebook Create Post dialog is currently open.
  * Strictly excludes theater photo/media viewers, comment boxes, and chat tabs.
- * Supports both modal dialogs and expanded in-place inline composers.
+ * Supports modal dialogs, in-place inline composers, and modern m.facebook.com fullscreen composer screens.
  */
 function findOpenPostDialog(): HTMLElement | null {
   // 1. Check modal dialogs
@@ -666,16 +735,8 @@ function findOpenPostDialog(): HTMLElement | null {
     const text = (d.textContent || '').toLowerCase();
     const aria = (d.getAttribute('aria-label') || '').toLowerCase();
 
-    // Check for Post / Publish submit button (supports aria-label AND visible button text)
-    const hasPostBtn = Boolean(
-      d.querySelector(
-        '[aria-label="Post" i], [aria-label="Publish" i], [aria-label="পোস্ট" i], [aria-label="সাবমিট" i], div[aria-label="Next" i], [role="button"][aria-label="Post" i]'
-      ) ||
-      Array.from(d.querySelectorAll<HTMLElement>('[role="button"], button')).some(b => {
-        const t = (b.textContent || '').trim().toLowerCase();
-        return t === 'post' || t === 'publish' || t === 'পোস্ট' || t === 'পোস্ট করুন' || t === 'next' || t === 'পরবর্তী';
-      })
-    );
+    // Check for Post / Publish submit button
+    const hasPostBtn = containerHasPostSubmitButton(d);
 
     // Check for "Add to your post" toolbar
     const hasAddToPost = Boolean(
@@ -728,6 +789,23 @@ function findOpenPostDialog(): HTMLElement | null {
       ie.parentElement;
     if (parentContainer && isElementVisible(parentContainer)) {
       return parentContainer;
+    }
+  }
+
+  // 3. Modern m.facebook.com fullscreen mobile composer / Bloks MScreen / /composer/ route (often renders WITHOUT role="dialog")
+  const allVisibleEditors = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'div[role="textbox"][contenteditable="true"], div[data-lexical-editor="true"][contenteditable="true"], textarea[placeholder*="Write something" i], textarea[aria-label*="Write something" i], textarea[placeholder*="Create a public post" i], textarea[placeholder*="কিছু লিখুন" i]'
+    )
+  );
+  for (const ed of allVisibleEditors) {
+    if (!isElementVisible(ed)) continue;
+    if (ed.closest('[aria-label*="Comment" i], [data-pagelet*="Comment"], [aria-label*="Search" i]')) continue;
+    const screenRoot =
+      ed.closest<HTMLElement>('[data-mcomponent="MScreen"], [data-screen-id], form, [role="main"]') ||
+      document.body;
+    if (screenRoot && (window.location.href.includes('/composer') || containerHasPostSubmitButton(screenRoot))) {
+      return screenRoot;
     }
   }
 
@@ -1315,14 +1393,21 @@ function findPhotoButton(dialog: HTMLElement): HTMLElement | null {
  * Supports both video and image file inputs.
  */
 function findFileInput(dialog: HTMLElement): HTMLInputElement | null {
-  return (
-    dialog.querySelector<HTMLInputElement>('input[type="file"][accept*="video"]') ||
-    dialog.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]') ||
-    dialog.querySelector<HTMLInputElement>('input[type="file"]') ||
-    document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]') ||
-    document.querySelector<HTMLInputElement>('form[action*="/composer/"] input[type="file"], div#MComposer input[type="file"]') ||
-    document.querySelector<HTMLInputElement>('input[type="file"]')
-  );
+  const isComposerFileInput = (inp: HTMLInputElement) => {
+    const aria = (inp.getAttribute('aria-label') || '').toLowerCase();
+    if (aria.includes('profile') || aria.includes('avatar') || aria.includes('cover')) return false;
+    return true;
+  };
+
+  const candidates = [
+    ...Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="file"][accept*="video"], input[type="file"][accept*="image"], input[type="file"]')),
+    ...Array.from(document.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="file"], form[action*="/composer/"] input[type="file"], div#MComposer input[type="file"], input[type="file"]')),
+  ];
+
+  for (const c of candidates) {
+    if (isComposerFileInput(c)) return c;
+  }
+  return null;
 }
 
 /**
@@ -1368,10 +1453,13 @@ async function attachPhotosToDialog(dialog: HTMLElement, mediaList: string[]): P
   // 1. Look for existing file input
   let fileInput = findFileInput(dialog);
 
-  // 2. If not mounted yet, find and click the Photo/Video button
+  // 2. If not mounted yet, arm file-picker suppression (prevents Android Kiwi OS picker popup) and click Photo/Video button
   if (!fileInput) {
     const photoBtn = findPhotoButton(dialog);
     if (photoBtn) {
+      try {
+        window.postMessage({ type: 'AGP_ARM_SUPPRESS_FILE_PICKER', durationMs: 1500 }, '*');
+      } catch (_) {}
       photoBtn.scrollIntoView({ behavior: 'instant', block: 'center' });
       photoBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
       photoBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
@@ -1386,6 +1474,9 @@ async function attachPhotosToDialog(dialog: HTMLElement, mediaList: string[]): P
         if (fileInput) break;
         await sleep(20);
       }
+      try {
+        window.postMessage({ type: 'AGP_DISARM_SUPPRESS_FILE_PICKER' }, '*');
+      } catch (_) {}
     }
   }
 
@@ -1604,11 +1695,17 @@ async function selectBatchOfGroups(
   const selectedGroupNames: string[] = [];
   let selectedCount = 0;
 
-  const checkboxes = Array.from(
+  let checkboxes = Array.from(
     selectorModal.querySelectorAll<HTMLElement>(
-      'input[type="checkbox"], div[role="checkbox"], [aria-checked]'
+      'input[type="checkbox"], div[role="checkbox"], [role="option"][aria-checked]'
     )
-  );
+  ).filter(el => isElementVisible(el));
+
+  if (checkboxes.length === 0) {
+    checkboxes = Array.from(selectorModal.querySelectorAll<HTMLElement>('[aria-checked]')).filter(el =>
+      isElementVisible(el)
+    );
+  }
 
   console.log(`[AGP:CrossPost] Found ${checkboxes.length} checkboxes in groups selector modal. Target count: ${count}`);
 
@@ -1694,14 +1791,17 @@ async function confirmAddGroupsSelection(selectorModal: HTMLElement): Promise<bo
 
   if (confirmBtn && isElementVisible(confirmBtn)) {
     confirmBtn.click();
-    await sleep(250);
+    for (let i = 0; i < 6; i++) {
+      await sleep(80);
+      if (!document.contains(selectorModal) || !isElementVisible(selectorModal)) break;
+    }
     return true;
   }
 
   const closeBtn = selectorModal.querySelector<HTMLElement>('[aria-label="Close" i], [aria-label="Back" i]');
   if (closeBtn && isElementVisible(closeBtn)) {
     closeBtn.click();
-    await sleep(200);
+    await sleep(220);
     return true;
   }
 
@@ -2028,6 +2128,38 @@ let isSkipping = false;
 function closePostDialogIfOpen() { }
 
 /**
+ * Detects if Facebook is showing a temporary rate-limit or feature-block modal/alert.
+ * Only inspects dialog/alert containers so normal post copy cannot trigger false positives.
+ */
+function detectFacebookRateLimitOrBlock(): string | null {
+  const containers = Array.from(
+    document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alert"], [role="alertdialog"]')
+  );
+  const blockPhrases = [
+    "you can't use this feature right now",
+    "you’re temporarily blocked",
+    "you're temporarily blocked",
+    'temporarily blocked from',
+    'temporarily restricted',
+    'going too fast',
+    'slow down',
+    'সাময়িকভাবে ব্লক করা হয়েছে',
+    'এই মুহূর্তে এই ফিচারটি ব্যবহার করতে পারবেন না',
+  ];
+
+  for (const el of containers) {
+    if (!isElementVisible(el)) continue;
+    const text = (el.innerText || el.textContent || '').toLowerCase();
+    for (const phrase of blockPhrases) {
+      if (text.includes(phrase)) {
+        return phrase;
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Sends a critical queue message to the background with automatic retries.
  * Guarantees delivery even if the service worker was momentarily waking up.
  */
@@ -2042,7 +2174,13 @@ async function sendGuaranteedQueueMessage(
         let done = false;
         const timer = setTimeout(() => {
           if (!done) resolve(false);
-        }, 3000);
+        }, 4000);
+
+        if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+          clearTimeout(timer);
+          resolve(false);
+          return;
+        }
 
         chrome.runtime.sendMessage({ type, payload }, (response) => {
           done = true;
@@ -2088,10 +2226,14 @@ async function autoSkipCurrentGroup(reason: string) {
 
   await sleep(150);
 
-  await sendGuaranteedQueueMessage('SKIP_CURRENT_ITEM', {
-    itemId: activePayload.queueItem.id,
-    reason,
-  });
+  try {
+    await sendGuaranteedQueueMessage('SKIP_CURRENT_ITEM', {
+      itemId: activePayload.queueItem.id,
+      reason,
+    });
+  } finally {
+    isSkipping = false;
+  }
 }
 
 /**
@@ -2188,67 +2330,90 @@ async function findAndClickPostButton(dialog: HTMLElement, timeoutMs = 15000): P
 async function runAutomatedPostingRoutine() {
   if (isAutoPosting || !activePayload || !activePayload.queueItem) return;
 
-  // 0. Check if Facebook page is broken or unavailable
-  if (isFacebookPageUnavailable()) {
-    await autoSkipCurrentGroup('Group unavailable on Facebook');
-    return;
-  }
-
-  // Check if wrong group detected (allow vanity URL redirects if still within /groups/)
-  if (!activePayload.isGroupMatch) {
-    const isStillInGroups = window.location.href.toLowerCase().includes('/groups/');
-    if (!isStillInGroups) {
-      await autoSkipCurrentGroup('Wrong group URL detected');
-      return;
-    }
-  }
-
-  // 1. Check if user is not a member of the group: AUTO-JOIN!
-  if (isUserNotMemberOfGroup() || findJoinGroupButton()) {
-    isAutoPosting = true;
-    autoPostStatus = '⚡ Step 0/4: Auto-joining group (গ্রুপে যোগ দেওয়া হচ্ছে)...';
-    renderHelperPanel();
-    showToast('⚡ Auto-joining group...', true);
-
-    const joinResult = await attemptAutoJoinGroup();
-    if (joinResult.isInstantMember) {
-      console.log('[AGP:AutoPost] Successfully auto-joined group! Proceeding with post immediately...');
-      autoPostStatus = '⚡ Joined! Step 1/4: Opening Post Box...';
-      renderHelperPanel();
-      showToast('✅ Joined! Now opening post box...', true);
-      // Proceed immediately to post without dead delay
-    } else {
-      // Pending admin approval or join request submitted
-      autoPostStatus = `⚡ ${joinResult.reason}. Advancing to next group...`;
-      renderHelperPanel();
-      showToast(`⚡ ${joinResult.reason}`, true);
-      await sleep(100);
-      await autoSkipCurrentGroup(joinResult.reason);
-      return;
-    }
-  }
-
-  // Pre-check for posting restrictions (admin-only, banned, muted)
-  const restriction = isPostingForbiddenOrRestricted();
-  if (restriction.forbidden) {
-    await autoSkipCurrentGroup(restriction.reason);
-    return;
-  }
-
+  const myEpoch = currentExecutionEpoch;
   isAutoPosting = true;
-  autoPostStatus = '⚡ Step 1/4: Opening Post Box...';
-  renderHelperPanel();
+
+  const pauseForRateLimit = (phrase: string) => {
+    autoPilotPaused = true;
+    autoPostStatus = '⚠️ Facebook temporarily throttled posting. Queue paused safely.';
+    renderHelperPanel();
+    showToast(`⚠️ Facebook rate limit ("${phrase}"). Queue paused to protect your account.`, true);
+    safeSendMessage({ type: 'PAUSE_QUEUE' });
+  };
 
   try {
+    // 0. Check if Facebook page is broken or unavailable
+    if (isFacebookPageUnavailable()) {
+      await autoSkipCurrentGroup('Group unavailable on Facebook');
+      return;
+    }
+
+    const initialBlock = detectFacebookRateLimitOrBlock();
+    if (initialBlock) {
+      pauseForRateLimit(initialBlock);
+      return;
+    }
+
+    // Check if wrong group detected (allow vanity URL redirects if still within /groups/)
+    if (!activePayload.isGroupMatch) {
+      const isStillInGroups = window.location.href.toLowerCase().includes('/groups/');
+      if (!isStillInGroups) {
+        await autoSkipCurrentGroup('Wrong group URL detected');
+        return;
+      }
+    }
+
+    // 1. Check if user is not a member of the group: AUTO-JOIN!
+    if (isUserNotMemberOfGroup() || findJoinGroupButton()) {
+      autoPostStatus = '⚡ Step 0/4: Auto-joining group (গ্রুপে যোগ দেওয়া হচ্ছে)...';
+      renderHelperPanel();
+      showToast('⚡ Auto-joining group...', true);
+
+      const joinResult = await attemptAutoJoinGroup();
+      if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
+      if (joinResult.isInstantMember) {
+        console.log('[AGP:AutoPost] Successfully auto-joined group! Proceeding with post immediately...');
+        autoPostStatus = '⚡ Joined! Step 1/4: Opening Post Box...';
+        renderHelperPanel();
+        showToast('✅ Joined! Now opening post box...', true);
+      } else {
+        autoPostStatus = `⚡ ${joinResult.reason}. Advancing to next group...`;
+        renderHelperPanel();
+        showToast(`⚡ ${joinResult.reason}`, true);
+        await sleep(100);
+        await autoSkipCurrentGroup(joinResult.reason);
+        return;
+      }
+    }
+
+    // Pre-check for posting restrictions (admin-only, banned, muted)
+    const restriction = isPostingForbiddenOrRestricted();
+    if (restriction.forbidden) {
+      await autoSkipCurrentGroup(restriction.reason);
+      return;
+    }
+
+    autoPostStatus = '⚡ Step 1/4: Opening Post Box...';
+    renderHelperPanel();
+
     // 1. Open Facebook composer modal with adaptive retry
     let dialog = await openComposerModal();
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
     if (!dialog) {
       // Graceful settling retry for slower connections before declaring failure
       await sleep(1200);
+      if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
       dialog = findOpenPostDialog();
     }
 
     if (!dialog) {
+      const rateBlock = detectFacebookRateLimitOrBlock();
+      if (rateBlock) {
+        pauseForRateLimit(rateBlock);
+        return;
+      }
       if (isFacebookPageUnavailable()) {
         await autoSkipCurrentGroup('Group unavailable on Facebook');
         return;
@@ -2259,14 +2424,22 @@ async function runAutomatedPostingRoutine() {
         return;
       }
       if (findJoinGroupButton() || isUserNotMemberOfGroup()) {
-        // Discovered join button: try auto-join
-        isAutoPosting = false;
-        await runAutomatedPostingRoutine();
+        const joinRes = await attemptAutoJoinGroup();
+        if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+        if (joinRes.isInstantMember) {
+          dialog = await openComposerModal();
+        } else {
+          await autoSkipCurrentGroup(joinRes.reason);
+          return;
+        }
+      }
+      if (!dialog) {
+        await autoSkipCurrentGroup('Could not open Facebook post box');
         return;
       }
-      await autoSkipCurrentGroup('Could not open Facebook post box');
-      return;
     }
+
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
 
     // 2. Inject caption
     autoPostStatus = '⚡ Step 2/4: Typing caption...';
@@ -2279,6 +2452,8 @@ async function runAutomatedPostingRoutine() {
         showToast('⚠️ Caption in clipboard (Ctrl+V ready)');
       }
     }
+
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
 
     // 3. Attach media (photos or videos) if present
     const media = activePayload.media || [];
@@ -2302,6 +2477,7 @@ async function runAutomatedPostingRoutine() {
       autoPostStatus = `⚡ Step 3/4: Attaching ${mediaLabel}...`;
       renderHelperPanel();
       const attached = await attachPhotosToDialog(dialog, media);
+      if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
       if (!attached) {
         const uploadErr = checkForUploadError(dialog);
         if (uploadErr) {
@@ -2315,12 +2491,15 @@ async function runAutomatedPostingRoutine() {
       }
     }
 
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
     // 3.5 Check and handle "Add groups" multi-group cross-posting (9 groups)
     let crossPostedItemIds: string[] = [];
     const upcoming = activePayload.upcomingQueueItems || [];
     const batchSize = activePayload.multiGroupBatchSize || 9;
 
     const crossPostResult = await handleMultiGroupCrossPosting(dialog, upcoming, batchSize);
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
     if (crossPostResult.count > 0) {
       crossPostedItemIds = crossPostResult.selectedItemIds;
     }
@@ -2332,7 +2511,14 @@ async function runAutomatedPostingRoutine() {
     renderHelperPanel();
     const timeout = hasVideo ? 90000 : 20000;
     const clicked = await findAndClickPostButton(dialog, timeout);
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
     if (!clicked) {
+      const rateBlock = detectFacebookRateLimitOrBlock();
+      if (rateBlock) {
+        pauseForRateLimit(rateBlock);
+        return;
+      }
       const uploadErr = checkForUploadError(dialog);
       if (uploadErr) {
         await autoSkipCurrentGroup(`Facebook upload error: ${uploadErr}`);
@@ -2348,9 +2534,11 @@ async function runAutomatedPostingRoutine() {
 
     const subStart = Date.now();
     let postFinished = false;
-    const maxWaitMs = hasVideo ? 25000 : 3500;
+    const maxWaitMs = hasVideo ? 30000 : 9000;
 
     while (Date.now() - subStart < maxWaitMs) {
+      if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
       const currentDialog = findOpenPostDialog();
 
       // If the post modal is closed, submission has succeeded!
@@ -2358,6 +2546,12 @@ async function runAutomatedPostingRoutine() {
         console.log('[AGP:AutoPost] Composer dialog closed cleanly. Post submitted successfully!');
         postFinished = true;
         break;
+      }
+
+      const rateBlock = detectFacebookRateLimitOrBlock();
+      if (rateBlock) {
+        pauseForRateLimit(rateBlock);
+        return;
       }
 
       // Check for Facebook upload error during submit
@@ -2396,11 +2590,18 @@ async function runAutomatedPostingRoutine() {
       }
 
       if (postFinished) break;
-      await sleep(10);
+      await sleep(35);
     }
 
-    // Verify if submission actually succeeded
+    if (myEpoch !== currentExecutionEpoch || autoPilotPaused) return;
+
+    // Verify if submission actually failed explicitly before advancing
     if (!postFinished) {
+      const rateBlock = detectFacebookRateLimitOrBlock();
+      if (rateBlock) {
+        pauseForRateLimit(rateBlock);
+        return;
+      }
       const remainingDialog = findOpenPostDialog();
       if (remainingDialog) {
         const uploadErr = checkForUploadError(remainingDialog);
@@ -2412,9 +2613,33 @@ async function runAutomatedPostingRoutine() {
           return;
         }
 
-        const postBtnDisabled = Boolean(remainingDialog.querySelector('[aria-disabled="true"], button[disabled]'));
+        // Check specifically if a Post/Submit button is disabled (do not trigger on disabled toolbar buttons)
+        const submitButtons = Array.from(
+          remainingDialog.querySelectorAll<HTMLElement>('[role="button"], button, input[type="submit"]')
+        ).filter(btn => {
+          const aria = (btn.getAttribute('aria-label') || '').toLowerCase().trim();
+          const txt = (btn.textContent || (btn instanceof HTMLInputElement ? btn.value : '') || '').toLowerCase().trim();
+          return (
+            aria === 'post' ||
+            aria === 'submit' ||
+            aria === 'publish' ||
+            aria === 'পোস্ট' ||
+            aria === 'সাবমিট' ||
+            txt === 'post' ||
+            txt === 'submit' ||
+            txt === 'publish' ||
+            txt === 'পোস্ট' ||
+            txt === 'পোস্ট করুন' ||
+            txt === 'সাবমিট'
+          );
+        });
+        const postBtnDisabled =
+          submitButtons.length > 0 &&
+          submitButtons.every(
+            btn => btn.getAttribute('aria-disabled') === 'true' || (btn as HTMLButtonElement).disabled
+          );
         if (postBtnDisabled) {
-          console.warn('[AGP:AutoPost] Post button remained disabled after wait');
+          console.warn('[AGP:AutoPost] Post submit button stayed disabled after submission wait');
           autoPostStatus = '❌ Post button stayed disabled';
           renderHelperPanel();
           await autoSkipCurrentGroup('Post button disabled or upload blocked by Facebook');
@@ -2441,15 +2666,21 @@ async function runAutomatedPostingRoutine() {
     }
 
     // Advance queue via background service worker with guaranteed delivery!
-    await sendGuaranteedQueueMessage('MARK_AS_POSTED', {
-      itemId: activePayload.queueItem.id,
-      additionalItemIds: crossPostedItemIds,
-    });
-
+    if (myEpoch === currentExecutionEpoch && !autoPilotPaused) {
+      await sendGuaranteedQueueMessage('MARK_AS_POSTED', {
+        itemId: activePayload.queueItem.id,
+        additionalItemIds: crossPostedItemIds,
+      });
+    }
   } catch (err: unknown) {
+    if (myEpoch !== currentExecutionEpoch) return;
     const msg = err instanceof Error ? err.message : String(err);
     console.log('[AGP:AutoPost] Routine caught error, auto-skipping:', msg);
     await autoSkipCurrentGroup(msg || 'Posting failed');
+  } finally {
+    if (myEpoch === currentExecutionEpoch) {
+      isAutoPosting = false;
+    }
   }
 }
 
@@ -2973,23 +3204,23 @@ function renderHelperPanel() {
     });
     shadowRoot.getElementById('btn-focus-tab')?.addEventListener('click', () => {
       if (activeTabId) {
-        chrome.runtime.sendMessage({ type: 'FOCUS_POSTING_TAB', tabId: activeTabId });
+        safeSendMessage({ type: 'FOCUS_POSTING_TAB', tabId: activeTabId });
       }
     });
     shadowRoot.getElementById('btn-pause-queue')?.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'PAUSE_QUEUE' }, () => {
+      safeSendMessage({ type: 'PAUSE_QUEUE' }, () => {
         showToast('Auto-posting paused');
         inspectPageAndConnect();
       });
     });
     shadowRoot.getElementById('btn-resume-queue')?.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE' }, () => {
+      safeSendMessage({ type: 'RESUME_QUEUE' }, () => {
         showToast('Resuming auto-posting...');
         inspectPageAndConnect();
       });
     });
     shadowRoot.getElementById('btn-start-queue')?.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'START_QUEUE' }, () => {
+      safeSendMessage({ type: 'START_QUEUE' }, () => {
         showToast('Starting auto-posting queue...');
         inspectPageAndConnect();
       });
@@ -2998,7 +3229,7 @@ function renderHelperPanel() {
       window.location.href = 'https://www.facebook.com/groups/joins/?nav_source=tab';
     });
     shadowRoot.getElementById('btn-open-dashboard')?.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
+      safeSendMessage({ type: 'OPEN_DASHBOARD' });
     });
     return;
   }
@@ -3548,8 +3779,10 @@ function renderHelperPanel() {
 
   shadowRoot.getElementById('btn-mark-posted')?.addEventListener('click', () => {
     if (autoPostTimer) clearInterval(autoPostTimer);
+    autoPostTimer = null;
+    isAutoPosting = false;
     try { window.onbeforeunload = null; } catch (_) { }
-    chrome.runtime.sendMessage({
+    safeSendMessage({
       type: 'MARK_AS_POSTED',
       payload: { itemId: activePayload?.queueItem?.id },
     }, () => {
@@ -3559,8 +3792,10 @@ function renderHelperPanel() {
 
   shadowRoot.getElementById('btn-skip')?.addEventListener('click', () => {
     if (autoPostTimer) clearInterval(autoPostTimer);
+    autoPostTimer = null;
+    isAutoPosting = false;
     try { window.onbeforeunload = null; } catch (_) { }
-    chrome.runtime.sendMessage({
+    safeSendMessage({
       type: 'SKIP_CURRENT_ITEM',
       payload: { itemId: activePayload?.queueItem?.id, reason: 'Skipped by user' },
     }, () => {
@@ -3570,15 +3805,16 @@ function renderHelperPanel() {
 
   shadowRoot.getElementById('btn-pause')?.addEventListener('click', () => {
     if (autoPostTimer) clearInterval(autoPostTimer);
+    autoPostTimer = null;
     autoPilotPaused = true;
     isAutoPosting = false;
-    chrome.runtime.sendMessage({ type: 'PAUSE_QUEUE' }, () => {
+    safeSendMessage({ type: 'PAUSE_QUEUE' }, () => {
       showToast('Posting Session Paused');
     });
   });
 
   shadowRoot.getElementById('btn-open-dashboard')?.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
+    safeSendMessage({ type: 'OPEN_DASHBOARD' });
   });
 }
 
@@ -3608,7 +3844,7 @@ function inspectPageAndConnect() {
 
   // Notify background about logged in profile
   if (userProfile.isLoggedIn) {
-    chrome.runtime.sendMessage({
+    safeSendMessage({
       type: 'FB_USER_PROFILE_DETECTED',
       payload: userProfile,
     });
@@ -3616,7 +3852,7 @@ function inspectPageAndConnect() {
 
   // Handshake with background if on a group page
   if (pageInfo.isGroupPage) {
-    chrome.runtime.sendMessage({
+    safeSendMessage({
       type: 'FB_PAGE_DETECTED',
       payload: {
         url: pageInfo.canonicalUrl,
@@ -3625,33 +3861,44 @@ function inspectPageAndConnect() {
       },
     });
 
-    // Query background for prepared post for this tab (with brief retry for mobile Kiwi / cold SW wakeups)
+    const epochAtConnect = currentExecutionEpoch;
+
+    // Query background for prepared post for this tab (with generous retry for Android Kiwi / cold SW wakeups)
     const requestActivePost = (attempt = 0) => {
-      chrome.runtime.sendMessage(
-        { type: 'GET_ACTIVE_POST_FOR_TAB', payload: { url: pageInfo.canonicalUrl } },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            if (attempt < 2) {
-              setTimeout(() => requestActivePost(attempt + 1), 450 * (attempt + 1));
+      if (epochAtConnect !== currentExecutionEpoch) return;
+      try {
+        if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+        chrome.runtime.sendMessage(
+          { type: 'GET_ACTIVE_POST_FOR_TAB', payload: { url: pageInfo.canonicalUrl } },
+          (response) => {
+            if (epochAtConnect !== currentExecutionEpoch) return;
+            if (chrome.runtime.lastError || !response) {
+              if (attempt < 5) {
+                setTimeout(() => requestActivePost(attempt + 1), 400 * (attempt + 1));
+              }
+              return;
             }
-            return;
-          }
-          // Strict tab isolation: retry briefly once in case tabId registration raced on mobile tab creation
-          if (response?.isUserTab) {
-            if (attempt < 1) {
-              setTimeout(() => requestActivePost(attempt + 1), 450);
+            // Retry briefly in case tabId registration raced on mobile tab creation or tab recycle
+            if (response?.isUserTab) {
+              if (attempt < 3) {
+                setTimeout(() => requestActivePost(attempt + 1), 450 * (attempt + 1));
+              }
+              return;
             }
-            return;
-          }
-          if (response && response.payload) {
-            activePayload = response.payload;
-            initHelperDock();
-            if (activePayload && activePayload.queueItem) {
-              startAutoPostingCountdown();
+            if (response && response.payload) {
+              activePayload = response.payload;
+              initHelperDock();
+              if (activePayload && activePayload.queueItem) {
+                startAutoPostingCountdown();
+              }
             }
           }
+        );
+      } catch (_) {
+        if (attempt < 4) {
+          setTimeout(() => requestActivePost(attempt + 1), 500);
         }
-      );
+      }
     };
     requestActivePost(0);
   } else if (isFacebookSearchPage()) {
@@ -4182,6 +4429,16 @@ window.addEventListener('message', (e) => {
 // Direct runtime message from service worker for 0ms group navigation
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === 'AGP_NAVIGATE_TO_GROUP') {
+    if (msg.itemId && activePayload?.queueItem?.id && msg.itemId !== activePayload.queueItem.id) {
+      currentExecutionEpoch++;
+      isAutoPosting = false;
+      isSkipping = false;
+      if (autoPostTimer) {
+        clearInterval(autoPostTimer);
+        autoPostTimer = null;
+      }
+      activePayload = null;
+    }
     handleUrlTransition();
   }
 });
@@ -4196,6 +4453,17 @@ let lastTrackedUrl = window.location.href;
 function handleUrlTransition() {
   if (window.location.href !== lastTrackedUrl) {
     lastTrackedUrl = window.location.href;
+    // Reset execution locks cleanly so long multi-group runs never inherit a hung lock across groups
+    currentExecutionEpoch++;
+    isAutoPosting = false;
+    isSkipping = false;
+    autoPilotPaused = false;
+    if (autoPostTimer) {
+      clearInterval(autoPostTimer);
+      autoPostTimer = null;
+    }
+    activePayload = null;
+    autoPostStatus = 'Waiting...';
     checkMobileFacebookEnvironment();
     inspectPageAndConnect();
     setTimeout(triggerAutoScanIfJoinsPage, 100);
@@ -4216,7 +4484,7 @@ function checkMobileFacebookEnvironment() {
     banner.id = 'agp-mobile-banner';
     banner.style.cssText = `
       position: fixed;
-      top: 8px;
+      bottom: 68px;
       left: 8px;
       right: 8px;
       z-index: 2147483646;

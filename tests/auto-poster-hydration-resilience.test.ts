@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { recordItemsPostedBatch } from '../src/services/queue/queue-engine';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -63,5 +64,104 @@ describe('Auto-Poster Slow-Load & Hydration Resilience', () => {
     expect(contentCode).toContain("sendGuaranteedQueueMessage('MARK_AS_POSTED'");
     expect(contentCode).toContain("sendGuaranteedQueueMessage('SKIP_CURRENT_ITEM'");
     expect(contentCode).toContain('AGP_QUEUE_KEEPALIVE');
+  });
+
+  it('prevents 30-40 group queue hangs via single-flight serialization, tab recycling, and lock resets', () => {
+    const swCode = fs.readFileSync(path.join(srcDir, 'background/service-worker.ts'), 'utf8');
+    const contentCode = fs.readFileSync(path.join(srcDir, 'content/facebook-content.ts'), 'utf8');
+    const mainCode = fs.readFileSync(path.join(srcDir, 'content/prevent-beforeunload.ts'), 'utf8');
+
+    expect(swCode).toContain('queueAdvancePromise');
+    expect(swCode).toContain('tabNavigationCount');
+    expect(swCode).toContain('forceTabRecycleNext');
+    expect(swCode).toContain('recordItemsPostedBatch');
+    expect(swCode).not.toContain("action.setPopup({ popup: '' })");
+
+    expect(contentCode).toContain('currentExecutionEpoch++');
+    expect(contentCode).toContain('finally {\n    if (myEpoch === currentExecutionEpoch) {\n      isAutoPosting = false;');
+    expect(contentCode).toContain('AGP_ARM_SUPPRESS_FILE_PICKER');
+    expect(contentCode).not.toContain("div[role=\"button\"][data-sigil*=\"touchable\"]");
+    expect(mainCode).toContain('AGP_ARM_SUPPRESS_FILE_PICKER');
+  });
+
+  it('recordItemsPostedBatch atomically marks primary and cross-posted items in a single batch', async () => {
+    const store: Record<string, any> = {
+      agp_queue: [
+        {
+          id: 'q1',
+          groupId: 'g1',
+          groupName: 'Group One',
+          groupUrl: 'https://www.facebook.com/groups/g1/',
+          postId: 'p1',
+          postTitle: 'Promo',
+          status: 'IN_PROGRESS',
+          attemptCount: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: 'q2',
+          groupId: 'g2',
+          groupName: 'Group Two',
+          groupUrl: 'https://www.facebook.com/groups/g2/',
+          postId: 'p1',
+          postTitle: 'Promo',
+          status: 'READY',
+          attemptCount: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: 'q3',
+          groupId: 'g3',
+          groupName: 'Group Three',
+          groupUrl: 'https://www.facebook.com/groups/g3/',
+          postId: 'p1',
+          postTitle: 'Promo',
+          status: 'READY',
+          attemptCount: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      agp_groups: [
+        { id: 'g1', name: 'Group One', url: 'https://www.facebook.com/groups/g1/', postCount: 0, createdAt: 1, updatedAt: 1 },
+        { id: 'g2', name: 'Group Two', url: 'https://www.facebook.com/groups/g2/', postCount: 2, createdAt: 1, updatedAt: 1 },
+        { id: 'g3', name: 'Group Three', url: 'https://www.facebook.com/groups/g3/', postCount: 0, createdAt: 1, updatedAt: 1 },
+      ],
+      agp_history: [],
+    };
+
+    const prevChrome = (globalThis as any).chrome;
+    (globalThis as any).chrome = {
+      runtime: { lastError: undefined },
+      storage: {
+        local: {
+          get: vi.fn((keys: string[] | string, cb: (res: any) => void) => {
+            const list = Array.isArray(keys) ? keys : [keys];
+            const out: Record<string, any> = {};
+            list.forEach(k => { out[k] = store[k]; });
+            cb(out);
+          }),
+          set: vi.fn((items: Record<string, any>, cb?: () => void) => {
+            Object.assign(store, items);
+            if (cb) cb();
+          }),
+        },
+      },
+    };
+
+    try {
+      const updatedItems = await recordItemsPostedBatch(['q1', 'q2'], 'Batch posted');
+      expect(updatedItems.length).toBe(2);
+      expect(updatedItems.find(i => i.id === 'q1')?.status).toBe('POSTED');
+      expect(updatedItems.find(i => i.id === 'q2')?.status).toBe('POSTED');
+      expect(store.agp_queue.find((i: any) => i.id === 'q3')?.status).toBe('READY');
+      expect(store.agp_groups.find((g: any) => g.id === 'g1')?.postCount).toBe(1);
+      expect(store.agp_groups.find((g: any) => g.id === 'g2')?.postCount).toBe(3);
+      expect(store.agp_history.length).toBe(2);
+    } finally {
+      (globalThis as any).chrome = prevChrome;
+    }
   });
 });

@@ -15,6 +15,10 @@ describe('Kiwi Browser & Mobile Android Compatibility', () => {
     expect(html).toContain('(pointer: coarse)');
     expect(html).toContain('100dvh');
     expect(html).toContain('overflow-y: auto');
+    // Desktop popup must default explicitly to 390x580 so Chrome never collapses initial popup to a tiny square
+    expect(html).toContain('width: 390px');
+    expect(html).toContain('height: 580px');
+    expect(html).not.toContain('@media (max-width: 419px)');
   });
 
   it('popup bundle uses mobile-aware dimensions and falls back from chrome.windows.create to chrome.tabs.create', () => {

@@ -631,53 +631,57 @@ export const PopupApp: React.FC = () => {
 
   // Load storage state
   const loadData = useCallback(async () => {
-    const [acc, allSaved, currentAccountGroups, p, q, qs, dp, ajState, ajConfig] = await Promise.all([
-      getFacebookAccount(),
-      getAllSavedGroups(),
-      getGroups(),
-      getPosts(),
-      getQueue(),
-      getQueueState(),
-      getDiscoveryProgress(),
-      getAutoJoinState(),
-      getAutoJoinConfig(),
-    ]);
+    try {
+      const [acc, allSaved, currentAccountGroups, p, q, qs, dp, ajState, ajConfig] = await Promise.all([
+        getFacebookAccount(),
+        getAllSavedGroups(),
+        getGroups(),
+        getPosts(),
+        getQueue(),
+        getQueueState(),
+        getDiscoveryProgress(),
+        getAutoJoinState(),
+        getAutoJoinConfig(),
+      ]);
 
-    // Always prefer the most comprehensive groups list so groups from other IDs are never hidden!
-    const effectiveGroups = allSaved.length >= currentAccountGroups.length ? allSaved : currentAccountGroups;
+      // Always prefer the most comprehensive groups list so groups from other IDs are never hidden!
+      const effectiveGroups = allSaved.length >= currentAccountGroups.length ? allSaved : currentAccountGroups;
 
-    // Prune any invalid groups or personal user profiles
-    const cleanedGroups = effectiveGroups.filter(item => {
-      if (isInvalidNotificationGroup(item)) return false;
-      const nm = (item.name || '').trim().toLowerCase();
-      if (acc?.name && nm === acc.name.trim().toLowerCase()) return false;
-      if (acc?.userId && (item.groupId === acc.userId || item.url.includes(acc.userId))) return false;
-      return true;
-    });
+      // Prune any invalid groups or personal user profiles
+      const cleanedGroups = effectiveGroups.filter(item => {
+        if (isInvalidNotificationGroup(item)) return false;
+        const nm = (item.name || '').trim().toLowerCase();
+        if (acc?.name && nm === acc.name.trim().toLowerCase()) return false;
+        if (acc?.userId && (item.groupId === acc.userId || item.url.includes(acc.userId))) return false;
+        return true;
+      });
 
-    const updatedAcc = acc ? { ...acc, totalGroupsCount: cleanedGroups.length } : acc;
-    setAccount(updatedAcc);
-    setGroupsState(cleanedGroups);
-    setPosts(p);
-    setQueue(q);
-    setQueueState(qs);
-    setDiscoveryProgress(dp);
-    setIsDiscovering(dp.state === 'DISCOVERING');
+      const updatedAcc = acc ? { ...acc, totalGroupsCount: cleanedGroups.length } : acc;
+      setAccount(updatedAcc);
+      setGroupsState(cleanedGroups);
+      setPosts(p);
+      setQueue(q);
+      setQueueState(qs);
+      setDiscoveryProgress(dp);
+      setIsDiscovering(dp.state === 'DISCOVERING');
 
-    if (ajState) {
-      setAutoJoinStateObj(ajState);
-    }
-    if (ajConfig?.searchUrl && !autoJoinUrl) {
-      setAutoJoinUrl(ajConfig.searchUrl);
-    }
-
-    // Retain only explicitly user-selected IDs that still exist in cleanedGroups (do not auto-select all!)
-    setSelectedIdsOrder(prev => {
-      if (prev.length === 0) {
-        return [];
+      if (ajState) {
+        setAutoJoinStateObj(ajState);
       }
-      return prev.filter(id => cleanedGroups.some(item => item.id === id));
-    });
+      if (ajConfig?.searchUrl && !autoJoinUrl) {
+        setAutoJoinUrl(ajConfig.searchUrl);
+      }
+
+      // Retain only explicitly user-selected IDs that still exist in cleanedGroups (do not auto-select all!)
+      setSelectedIdsOrder(prev => {
+        if (prev.length === 0) {
+          return [];
+        }
+        return prev.filter(id => cleanedGroups.some(item => item.id === id));
+      });
+    } catch (err) {
+      console.error('[AGP:Popup] Failed to load extension state:', err);
+    }
   }, [autoJoinUrl]);
 
   const handleDeleteGroup = async (e: React.MouseEvent, id: string) => {
@@ -760,7 +764,9 @@ export const PopupApp: React.FC = () => {
       const target = tabs.find(t => t.url && t.url.includes('/search')) || tabs[0];
       if (target?.id) {
         await chrome.tabs.update(target.id, { active: true });
-        if (target.windowId) {
+        const isMobileUa =
+          typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '');
+        if (!isMobileUa && target.windowId && chrome.windows?.update) {
           try { await chrome.windows.update(target.windowId, { focused: true }); } catch (_) { }
         }
       }
@@ -1195,26 +1201,76 @@ export const PopupApp: React.FC = () => {
         });
       }
 
-      // 3. Delegate queue creation and sequential posting to background service worker
-      // Runs in a dedicated small popup window without hijacking user tabs
+      // 3. Delegate queue creation and sequential posting to background service worker and await acknowledgment
+      let queueStarted = false;
       if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-        chrome.runtime.sendMessage({
-          type: 'CREATE_AND_START_QUEUE',
-          payload: {
-            groupIds: selectedIdsOrder,
-            postId: newPost.id,
-            delaySec,
-          },
-        });
+        const sendCreateQueue = () =>
+          new Promise<boolean>((resolve) => {
+            let settled = false;
+            const timer = setTimeout(() => {
+              if (!settled) {
+                settled = true;
+                resolve(false);
+              }
+            }, 5000);
+            try {
+              chrome.runtime.sendMessage(
+                {
+                  type: 'CREATE_AND_START_QUEUE',
+                  payload: {
+                    groupIds: selectedIdsOrder,
+                    postId: newPost.id,
+                    delaySec,
+                  },
+                },
+                (response) => {
+                  if (settled) return;
+                  settled = true;
+                  clearTimeout(timer);
+                  if (chrome.runtime.lastError || response?.success === false) {
+                    resolve(false);
+                  } else {
+                    resolve(true);
+                  }
+                }
+              );
+            } catch (_) {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                resolve(false);
+              }
+            }
+          });
+
+        queueStarted = await sendCreateQueue();
+        if (!queueStarted) {
+          // One brief retry in case MV3 service worker was cold-booting on Kiwi Browser
+          await new Promise(r => setTimeout(r, 400));
+          queueStarted = await sendCreateQueue();
+        }
+        if (!queueStarted) {
+          setIsSubmittingPost(false);
+          showToast('Could not start queue (worker busy). Please try again.');
+          return;
+        }
       }
 
       setIsSubmittingPost(false);
       showToast(`Started auto-posting to ${selectedIdsOrder.length} groups`);
-      setTimeout(() => {
-        if (typeof window !== 'undefined' && window.close) {
-          window.close();
-        }
-      }, 300);
+
+      const isMobileEnv =
+        typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '');
+      if (isMobileEnv) {
+        await loadData();
+        setView('posting-queue');
+      } else {
+        setTimeout(() => {
+          if (typeof window !== 'undefined' && window.close) {
+            window.close();
+          }
+        }, 250);
+      }
     } catch (err: unknown) {
       setIsSubmittingPost(false);
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -1401,18 +1457,20 @@ export const PopupApp: React.FC = () => {
     })
     : null;
 
-  const isMobileViewport =
+  const isAndroidOrKiwi =
+    typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '');
+  const isTouchOnlyDevice =
     typeof window !== 'undefined' &&
-    (window.innerWidth < 420 ||
-      (typeof navigator !== 'undefined' && /android|mobile|kiwi/i.test(navigator.userAgent || '')) ||
-      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse) and (hover: none)').matches);
+  const isFullTabWidth = typeof window !== 'undefined' && window.innerWidth >= 450;
+  const isMobileViewport = isAndroidOrKiwi || isTouchOnlyDevice || isFullTabWidth;
 
   return (
     <div
       className={`${isMobileViewport
-        ? 'w-full min-h-[100dvh] h-[100dvh] max-w-full'
-        : 'w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px]'
-        } bg-surface-bg text-ink-primary font-sans select-none flex flex-col relative overflow-hidden`}
+        ? 'w-full min-h-[100dvh] max-w-full overflow-x-hidden overflow-y-auto'
+        : 'w-[390px] h-[580px] min-w-[390px] min-h-[580px] max-w-[390px] max-h-[580px] overflow-hidden'
+        } bg-surface-bg text-ink-primary font-sans select-none flex flex-col relative`}
     >
       {/* Toast Alert */}
       {toastMessage && (
@@ -1427,10 +1485,10 @@ export const PopupApp: React.FC = () => {
       {view === 'select-groups' && (
         <>
           {/* Header Bar */}
-          <div className="h-12 flex items-center justify-between px-4 border-b border-hairline bg-surface-deep flex-shrink-0">
+          <div className="h-12 flex items-center justify-between px-2.5 sm:px-4 border-b border-hairline bg-surface-deep flex-shrink-0 gap-1">
             <div className="flex items-center gap-2 min-w-0">
               <BrandMark size={20} />
-              <h1 className="text-[14px] font-medium text-ink-primary truncate" title="AI Group Poster">
+              <h1 className="text-[13px] sm:text-[14px] font-medium text-ink-primary truncate" title="AI Group Poster">
                 AI Group Poster
               </h1>
             </div>
@@ -1494,9 +1552,10 @@ export const PopupApp: React.FC = () => {
                 onClick={() => openDashboard()}
                 className="h-7 px-2 flex items-center gap-1 rounded-md text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-raised transition-colors duration-150"
                 title="Open full dashboard"
+                aria-label="Open full dashboard"
               >
                 <LayoutDashboard size={14} strokeWidth={1.5} />
-                <span>Dashboard</span>
+                <span className="hidden min-[380px]:inline">Dashboard</span>
               </button>
             </div>
           </div>

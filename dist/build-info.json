@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "6ea860046418889835ef5f43a225ff89dba443fa",
-  "shortSha": "6ea8600",
-  "message": "feat(mobile): auto-open popup in tab on Kiwi Browser via action.onClicked",
-  "commitDate": "2026-11-28T16:15:05+06:00",
-  "builtAt": "2026-11-29T08:44:17.167Z"
+  "commitSha": "4505c4b36e40aa0351badf23db12635057789212",
+  "shortSha": "4505c4b",
+  "message": "style: clean up popup HTML and update release bundles",
+  "commitDate": "2026-11-29T14:45:52+06:00",
+  "builtAt": "2026-12-12T04:58:25.933Z"
 }

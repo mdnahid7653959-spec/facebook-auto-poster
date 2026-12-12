@@ -12,6 +12,36 @@ import { convertToRichHtml, deduplicateRepeatedCaption } from '../utils/text-sty
 (function () {
   'use strict';
 
+  if ((window as any).__agpMainWorldInitialized) return;
+  (window as any).__agpMainWorldInitialized = true;
+
+  // Suppress native OS file picker dialog briefly when automation clicks Photo/Video to reveal <input type="file">
+  try {
+    let suppressFilePickerUntil = 0;
+    const origInputClick = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function (...args: any[]) {
+      if (
+        this &&
+        this.type === 'file' &&
+        Date.now() < suppressFilePickerUntil
+      ) {
+        suppressFilePickerUntil = 0;
+        return;
+      }
+      return origInputClick.apply(this, args as any);
+    };
+
+    window.addEventListener('message', function (e) {
+      if (e.source !== window || !e.data) return;
+      if (e.data.type === 'AGP_ARM_SUPPRESS_FILE_PICKER') {
+        const duration = typeof e.data.durationMs === 'number' ? Math.min(3000, Math.max(200, e.data.durationMs)) : 1500;
+        suppressFilePickerUntil = Date.now() + duration;
+      } else if (e.data.type === 'AGP_DISARM_SUPPRESS_FILE_PICKER') {
+        suppressFilePickerUntil = 0;
+      }
+    });
+  } catch (_) {}
+
   // 1. High-priority capture-phase listener at window level.
   try {
     window.addEventListener(

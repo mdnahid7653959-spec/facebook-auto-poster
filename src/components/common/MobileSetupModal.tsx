@@ -26,7 +26,7 @@ export const MobileSetupModal: React.FC<MobileSetupModalProps> = ({
   if (!isOpen) return null;
 
   const downloadUrl =
-    'https://raw.githubusercontent.com/mdnahid7653959-spec/facebook-group-automation/main/AI-Group-Poster-Mobile.zip';
+    'https://github.com/mdnahid7653959-spec/facebook-group-automation/releases/download/v1.0.1/AI-Group-Poster-Kiwi.zip';
   const repoUrl =
     'https://github.com/mdnahid7653959-spec/facebook-group-automation';
 

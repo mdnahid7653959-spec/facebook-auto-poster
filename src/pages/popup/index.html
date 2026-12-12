@@ -7,36 +7,22 @@
     <title>AI Group Poster</title>
     <link rel="icon" type="image/png" href="/icons/icon32.png" />
     <style>
-      html, body {
-        width: 100%;
-        height: 100%;
+      html, body, #root {
+        width: 390px;
+        height: 580px;
+        min-width: 390px;
+        min-height: 580px;
         margin: 0;
         padding: 0;
         background-color: #141415;
+        overflow: hidden;
       }
-      #root {
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 0;
-      }
-      @media (min-width: 420px) and (pointer: fine) {
+      @media (pointer: coarse) and (min-width: 240px), (hover: none) and (min-width: 240px), (min-width: 450px) {
         html, body, #root {
-          width: 390px;
-          height: 580px;
-          min-width: 390px;
-          min-height: 580px;
-          max-width: 390px;
-          max-height: 580px;
-          overflow: hidden;
-        }
-      }
-      @media (max-width: 419px), (pointer: coarse), (hover: none) {
-        html, body, #root {
-          width: 100vw !important;
+          width: 100% !important;
           min-width: 0 !important;
-          max-width: 100vw !important;
-          height: 100% !important;
+          max-width: 100% !important;
+          height: auto !important;
           min-height: 100dvh !important;
           max-height: none !important;
           overflow-x: hidden !important;

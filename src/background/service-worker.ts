@@ -24,6 +24,7 @@ import {
   calculateQueueStats,
   findNextExecutableItem,
   recordItemPosted,
+  recordItemsPostedBatch,
   recordItemSkipped,
   recordItemFailed,
   updateItemStatus,
@@ -46,52 +47,29 @@ import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES } from '../utils/constants';
 console.log('[AGP:Background] Service Worker starting with Group Discovery...');
 
 /**
- * Mobile (Kiwi Browser / Android) action handler:
- * Desktop Chrome displays floating popups reliably via default_popup.
- * Kiwi Browser on Android frequently fails to spawn or crashes floating popups.
- * On mobile/Android environments, clearing the popup enables chrome.action.onClicked,
- * which opens the extension UI directly in an active browser tab 100% reliably.
+ * Extension action fallback handler:
+ * Preserves manifest `default_popup` so Android Kiwi Browser natively opens the popup UI
+ * directly in a tab reliably even when the MV3 service worker is asleep.
+ * If clicked without a popup bound, opens or focuses the popup UI tab.
  */
-if (typeof chrome !== 'undefined' && chrome.action) {
-  const configureMobileAction = () => {
-    const isMobile = typeof navigator !== 'undefined' && /android|iphone|ipad|mobile/i.test(navigator.userAgent);
-    if (chrome.runtime?.getPlatformInfo) {
-      chrome.runtime.getPlatformInfo((info) => {
-        if (info?.os === 'android' || isMobile) {
-          try {
-            chrome.action.setPopup({ popup: '' }).catch(() => {});
-          } catch (_) {}
-        }
-      });
-    } else if (isMobile) {
+if (typeof chrome !== 'undefined' && chrome.action?.onClicked) {
+  chrome.action.onClicked.addListener(async () => {
+    const targetUrl = chrome.runtime.getURL('src/pages/popup/index.html');
+    try {
+      const existingTabs = await chrome.tabs.query({});
+      const found = existingTabs.find(t => t.url && t.url.includes('/pages/popup/index.html'));
+      if (found?.id) {
+        await chrome.tabs.update(found.id, { active: true });
+      } else {
+        await chrome.tabs.create({ url: targetUrl, active: true });
+      }
+    } catch (err) {
+      console.error('[AGP:Background] Failed to switch/create popup tab:', err);
       try {
-        chrome.action.setPopup({ popup: '' }).catch(() => {});
+        await chrome.tabs.create({ url: targetUrl, active: true });
       } catch (_) {}
     }
-  };
-
-  configureMobileAction();
-
-  if (chrome.action.onClicked) {
-    chrome.action.onClicked.addListener(async () => {
-      console.log('[AGP:Background] Extension action tapped; launching mobile tab...');
-      const targetUrl = chrome.runtime.getURL('src/pages/popup/index.html');
-      try {
-        const existingTabs = await chrome.tabs.query({});
-        const found = existingTabs.find(t => t.url && t.url.includes('/pages/popup/index.html'));
-        if (found?.id) {
-          await chrome.tabs.update(found.id, { active: true });
-        } else {
-          await chrome.tabs.create({ url: targetUrl, active: true });
-        }
-      } catch (err) {
-        console.error('[AGP:Background] Failed to switch/create popup tab:', err);
-        try {
-          await chrome.tabs.create({ url: targetUrl, active: true });
-        } catch (_) {}
-      }
-    });
-  }
+  });
 }
 
 // Lifecycle installation
@@ -117,7 +95,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 });
 
-async function cleanStorageBloat() {
+async function cleanStorageBloat(pruneCompletedHistory = false) {
   try {
     const qItems = await getQueue();
     let hasBloat = false;
@@ -128,16 +106,17 @@ async function cleanStorageBloat() {
       }
       return item;
     });
-    if (hasBloat || qItems.length > 100) {
-      const activeOnly = cleanItems.filter(i => i.status === 'READY' || i.status === 'IN_PROGRESS');
-      await chrome.storage.local.set({ agp_queue: activeOnly });
-      console.log('[AGP:Background] Pruned storage bloat from agp_queue.');
+    if (hasBloat || (pruneCompletedHistory && qItems.length > 150)) {
+      const targetItems = pruneCompletedHistory && qItems.length > 150
+        ? cleanItems.filter(i => i.status === 'READY' || i.status === 'IN_PROGRESS' || i.status === 'PENDING')
+        : cleanItems;
+      await chrome.storage.local.set({ agp_queue: targetItems });
+      console.log('[AGP:Background] Pruned media bloat from agp_queue.');
     }
   } catch (err) {
     console.warn('[AGP:Background] Clean storage bloat error:', err);
   }
 }
-cleanStorageBloat();
 
 /**
  * Sends a native Chrome notification if permitted and enabled.
@@ -148,13 +127,18 @@ async function showNotification(title: string, message: string) {
     if (!settings.general.notificationsEnabled) return;
 
     if (chrome.notifications) {
-      chrome.notifications.create({
-        type: 'basic',
-        iconUrl: chrome.runtime.getURL('icons/icon48.png'),
-        title,
-        message,
-        priority: 1,
-      });
+      chrome.notifications.create(
+        {
+          type: 'basic',
+          iconUrl: chrome.runtime.getURL('icons/icon48.png'),
+          title,
+          message,
+          priority: 1,
+        },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
     }
   } catch (err) {
     console.warn('Could not show notification:', err);
@@ -289,15 +273,77 @@ async function setActivePostingTabId(tabId: number | null): Promise<void> {
   } catch {}
 }
 
+// Single-flight lock, navigation state & memory-saving tab recycling
+let queueAdvancePromise: Promise<void> | null = null;
+let queueAdvanceStartedAt = 0;
+let tabNavigationCount = 0;
+let forceTabRecycleNext = false;
+let pendingTabPrevUrl = '';
+const recyclingTabIds = new Set<number>();
+
+async function touchHeartbeat(tabId?: number): Promise<void> {
+  try {
+    const payload: Record<string, unknown> = { agp_last_heartbeat_at: Date.now() };
+    if (tabId) {
+      payload.agp_last_heartbeat_tab_id = tabId;
+    }
+    await chrome.storage.local.set(payload);
+  } catch {}
+}
+
+async function getLastHeartbeatAt(): Promise<number> {
+  try {
+    const data = await chrome.storage.local.get('agp_last_heartbeat_at');
+    return Number(data?.agp_last_heartbeat_at || 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function getTabNavCount(): Promise<number> {
+  if (tabNavigationCount > 0) return tabNavigationCount;
+  try {
+    const data = await chrome.storage.local.get('agp_tab_nav_count');
+    if (typeof data?.agp_tab_nav_count === 'number') {
+      tabNavigationCount = data.agp_tab_nav_count;
+    }
+  } catch {}
+  return tabNavigationCount;
+}
+
+async function setTabNavCount(count: number): Promise<void> {
+  tabNavigationCount = count;
+  try {
+    await chrome.storage.local.set({ agp_tab_nav_count: count });
+  } catch {}
+}
+
 /**
- * Orchestrates moving to the next item in the queue.
+ * Orchestrates moving to the next item in the queue (single-flight serialized).
  */
 async function executeNextQueueItem(): Promise<void> {
+  if (queueAdvancePromise && Date.now() - queueAdvanceStartedAt < 25000) {
+    return queueAdvancePromise;
+  }
+  queueAdvanceStartedAt = Date.now();
+  queueAdvancePromise = executeNextQueueItemInternal().finally(() => {
+    queueAdvancePromise = null;
+    queueAdvanceStartedAt = 0;
+  });
+  return queueAdvancePromise;
+}
+
+async function executeNextQueueItemInternal(): Promise<void> {
+  const currentState = await getQueueState();
+  if (!currentState.isRunning || currentState.isPaused) {
+    return;
+  }
+
   const queue = await getQueue();
   const nextItem = findNextExecutableItem(queue);
 
   if (!nextItem) {
-    // Queue completed! Cleanly close our dedicated automation window
+    // Queue completed! Cleanly close our dedicated automation window/tab
     const curWinId = await getActivePostingWindowId();
     const curTabId = await getActivePostingTabId();
     if (curWinId) {
@@ -312,6 +358,7 @@ async function executeNextQueueItem(): Promise<void> {
       } catch {}
       await setActivePostingTabId(null);
     }
+    await setTabNavCount(0);
 
     const state = await getQueueState();
     await setQueueState({
@@ -319,6 +366,7 @@ async function executeNextQueueItem(): Promise<void> {
       isRunning: false,
       isPaused: false,
       currentItemId: null,
+      activeTabId: null,
       expectedGroupId: null,
       expectedGroupName: null,
       expectedGroupUrl: null,
@@ -350,7 +398,7 @@ async function executeNextQueueItem(): Promise<void> {
   if (!groupUrl || groupUrl.includes('/groups/grp_') || !groupUrl.includes('facebook.com')) {
     console.warn(`[AGP:Worker] Stale/invalid group URL: "${groupUrl}" for item ${nextItem.id}. Skipping...`);
     await recordItemSkipped(nextItem.id);
-    await executeNextQueueItem();
+    await executeNextQueueItemInternal();
     return;
   }
 
@@ -368,7 +416,7 @@ async function executeNextQueueItem(): Promise<void> {
   };
   activeGroup.url = groupUrl;
 
-  let post = posts.find(p => p.id === nextItem.postId) || posts[posts.length - 1] || posts[0];
+  let post = posts.find(p => p.id === nextItem.postId) || posts[0];
   if (!post) {
     post = {
       id: nextItem.postId || 'post_default',
@@ -382,11 +430,14 @@ async function executeNextQueueItem(): Promise<void> {
     };
   }
 
-  // Update item to IN_PROGRESS
+  // Update item to IN_PROGRESS and refresh heartbeat
   await updateItemStatus(nextItem.id, 'IN_PROGRESS');
+  await touchHeartbeat();
 
   let tabId: number | undefined;
   const mobileMode = await isMobileBrowser();
+  const recycleThreshold = mobileMode ? 12 : 20;
+  const navCount = await getTabNavCount();
 
   const existingWinId = mobileMode ? null : await getActivePostingWindowId();
   let isWindowAlive = false;
@@ -403,15 +454,27 @@ async function executeNextQueueItem(): Promise<void> {
     }
   }
 
-  // Reuse existing automation tab across both desktop popup window and mobile/Kiwi single-window tab mode
   const existingTabId = await getActivePostingTabId();
-  if (existingTabId && (mobileMode || isWindowAlive)) {
+  let oldTabToRecycle: number | null = null;
+  const shouldRecycleTab = forceTabRecycleNext || (existingTabId !== null && navCount >= recycleThreshold);
+  forceTabRecycleNext = false;
+
+  if (existingTabId && shouldRecycleTab) {
+    oldTabToRecycle = existingTabId;
+    console.log(`[AGP:Worker] Recycling automation tab #${existingTabId} after ${navCount} navigations to prevent memory bloat/OOM.`);
+    await setActivePostingTabId(null);
+    await setTabNavCount(0);
+  }
+
+  // Reuse existing automation tab across both desktop popup window and mobile/Kiwi single-window tab mode
+  if (existingTabId && !shouldRecycleTab && (mobileMode || isWindowAlive)) {
     try {
       const tabInfo = await chrome.tabs.get(existingTabId);
-      if (tabInfo && tabInfo.id) {
+      if (tabInfo && tabInfo.id && !tabInfo.discarded) {
         // Persist expected item & activeTabId BEFORE triggering navigation so GET_ACTIVE_POST_FOR_TAB never races
         tabId = tabInfo.id;
         activePostingTabId = tabId;
+        await setTabNavCount(navCount + 1);
         const preState = await getQueueState();
         await setQueueState({
           ...preState,
@@ -425,32 +488,61 @@ async function executeNextQueueItem(): Promise<void> {
           currentGroupMatch: true,
         });
 
+        pendingTabPrevUrl = tabInfo.url || '';
         await chrome.tabs.update(tabId, { url: activeGroup.url, active: true });
         // Wait for tab navigation and redirects (e.g. www -> m.facebook.com) to settle before notifying content script
         await waitForTabReady(tabId, 12000);
         chrome.tabs.sendMessage(tabId, { type: 'AGP_NAVIGATE_TO_GROUP', url: activeGroup.url }).catch(() => {});
-        if (isWindowAlive && existingWinId && chrome.windows?.update) {
+        if (!mobileMode && isWindowAlive && existingWinId && chrome.windows?.update) {
           try {
             await chrome.windows.update(existingWinId, { focused: true });
           } catch {}
         }
+      } else {
+        if (tabInfo?.id && tabInfo.discarded) {
+          oldTabToRecycle = tabInfo.id;
+        }
+        await setActivePostingTabId(null);
       }
     } catch {
       await setActivePostingTabId(null);
     }
   }
 
-  // If tab inside live desktop popup window was closed, recreate it inside that popup window
+  // If tab inside live desktop popup window was closed or recycled, recreate it inside that popup window
   const validWinId = mobileMode ? null : await getActivePostingWindowId();
   if (!tabId && isWindowAlive && validWinId) {
     try {
+      // Persist currentItemId BEFORE opening tab so immediate content-script checks match cleanly
+      const preState = await getQueueState();
+      await setQueueState({
+        ...preState,
+        isRunning: true,
+        isPaused: false,
+        currentItemId: nextItem.id,
+        expectedGroupId: activeGroup.groupId || activeGroup.id,
+        expectedGroupName: activeGroup.name,
+        expectedGroupUrl: activeGroup.url,
+        currentGroupMatch: true,
+      });
+
       const newTab = await chrome.tabs.create({
         windowId: validWinId,
         url: activeGroup.url,
         active: true,
       });
       tabId = newTab.id;
-      await setActivePostingTabId(newTab.id ?? null);
+      await setActivePostingTabId(tabId ?? null);
+      await setTabNavCount(1);
+      if (tabId) {
+        await setQueueState({
+          ...(await getQueueState()),
+          activeTabId: tabId,
+          currentItemId: nextItem.id,
+        });
+        pendingTabPrevUrl = '';
+        await waitForTabReady(tabId, 12000);
+      }
     } catch (tabErr) {
       console.warn('[AGP:Worker] Failed to create tab inside automation window:', tabErr);
     }
@@ -460,6 +552,18 @@ async function executeNextQueueItem(): Promise<void> {
   if (!tabId && !mobileMode) {
     try {
       if (chrome.windows && chrome.windows.create) {
+        const preState = await getQueueState();
+        await setQueueState({
+          ...preState,
+          isRunning: true,
+          isPaused: false,
+          currentItemId: nextItem.id,
+          expectedGroupId: activeGroup.groupId || activeGroup.id,
+          expectedGroupName: activeGroup.name,
+          expectedGroupUrl: activeGroup.url,
+          currentGroupMatch: true,
+        });
+
         const win = await chrome.windows.create({
           url: activeGroup.url,
           type: 'popup',
@@ -479,24 +583,62 @@ async function executeNextQueueItem(): Promise<void> {
           tabId = winTabs[0]?.id;
         }
         await setActivePostingTabId(tabId ?? null);
+        await setTabNavCount(1);
+        if (tabId) {
+          await setQueueState({
+            ...(await getQueueState()),
+            activeTabId: tabId,
+            currentItemId: nextItem.id,
+          });
+          pendingTabPrevUrl = '';
+          await waitForTabReady(tabId, 12000);
+        }
       }
     } catch (winErr) {
       console.warn('[AGP:Worker] Popup window creation not supported (mobile Kiwi/Android fallback):', winErr);
     }
   }
 
-  // Mobile / Kiwi Browser: open a single dedicated standard active tab (reused for remaining queue items)
+  // Mobile / Kiwi Browser: open a single dedicated standard active tab (recycled automatically every 12 groups)
   if (!tabId) {
     try {
+      // CRITICAL: Persist currentItemId & expectedGroup BEFORE creating tab so content script NEVER sees null or stale item
+      const preState = await getQueueState();
+      await setQueueState({
+        ...preState,
+        isRunning: true,
+        isPaused: false,
+        currentItemId: nextItem.id,
+        expectedGroupId: activeGroup.groupId || activeGroup.id,
+        expectedGroupName: activeGroup.name,
+        expectedGroupUrl: activeGroup.url,
+        currentGroupMatch: true,
+      });
+
       const fallbackTab = await chrome.tabs.create({ url: activeGroup.url, active: true });
       tabId = fallbackTab.id;
       await setActivePostingTabId(tabId ?? null);
+      await setTabNavCount(1);
       if (tabId) {
+        await setQueueState({
+          ...(await getQueueState()),
+          activeTabId: tabId,
+          currentItemId: nextItem.id,
+        });
+        pendingTabPrevUrl = '';
         await waitForTabReady(tabId, 12000);
       }
     } catch (tabFallbackErr) {
       console.error('[AGP:Worker] Failed to create group tab:', tabFallbackErr);
     }
+  }
+
+  // Close recycled old tab cleanly AFTER new tab is active & registered
+  if (oldTabToRecycle && oldTabToRecycle !== tabId) {
+    recyclingTabIds.add(oldTabToRecycle);
+    chrome.tabs.remove(oldTabToRecycle).catch(() => {}).finally(() => {
+      setTimeout(() => recyclingTabIds.delete(oldTabToRecycle!), 3000);
+    });
   }
 
   const state = await getQueueState();
@@ -511,6 +653,7 @@ async function executeNextQueueItem(): Promise<void> {
     expectedGroupUrl: activeGroup.url,
     currentGroupMatch: true,
   });
+  await touchHeartbeat(tabId);
 
   logger.info('queue', `Opening group: ${activeGroup.name} (${activeGroup.url})`).catch(() => {});
   showNotification('Group Opened', `Review your prepared post for: ${activeGroup.name}`).catch(() => {});
@@ -570,27 +713,37 @@ let activeDiscoveryWindowId: number | null = null;
 let activeDiscoveryTabId: number | null = null;
 
 /**
- * Waits until a tab settles on a loaded URL (resilient against www -> m.facebook.com redirects on Kiwi/mobile).
+ * Waits until a tab settles on a loaded URL (resilient against www -> m.facebook.com redirects on Kiwi/mobile
+ * and prevents exiting early on stale `status === 'complete'` from the previous page).
  */
 async function waitForTabReady(tabId: number, timeoutMs = 15000): Promise<void> {
+  const prevUrl = pendingTabPrevUrl;
+  pendingTabPrevUrl = '';
   const startTime = Date.now();
+  let sawLoading = false;
   let completedSeenAt = 0;
+
   while (Date.now() - startTime < timeoutMs) {
     try {
       const t = await chrome.tabs.get(tabId);
-      if (t.status === 'complete') {
-        if (!completedSeenAt) {
-          completedSeenAt = Date.now();
-        } else if (Date.now() - completedSeenAt >= 450) {
-          return;
-        }
-      } else {
+      const urlChanged = Boolean(prevUrl && t.url && t.url !== prevUrl);
+      if (t.status === 'loading') {
+        sawLoading = true;
         completedSeenAt = 0;
+      } else if (t.status === 'complete') {
+        // If we are reusing a tab, wait briefly for navigation to transition to loading or URL change before trusting 'complete'
+        if (!prevUrl || sawLoading || urlChanged || Date.now() - startTime >= 1600) {
+          if (!completedSeenAt) {
+            completedSeenAt = Date.now();
+          } else if (Date.now() - completedSeenAt >= 400) {
+            return;
+          }
+        }
       }
     } catch {
       return;
     }
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 180));
   }
 }
 
@@ -1032,17 +1185,25 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'START_QUEUE': {
-          const state = await getQueueState();
+          const [state, queue] = await Promise.all([getQueueState(), getQueue()]);
+          if (state.currentItemId) {
+            const cur = queue.find(q => q.id === state.currentItemId);
+            if (cur && (cur.status === 'IN_PROGRESS' || cur.status === 'WAITING_FOR_USER')) {
+              await updateItemStatus(cur.id, 'READY');
+            }
+          }
           await setQueueState({
             ...state,
             isRunning: true,
             isPaused: false,
+            currentItemId: null,
             sessionStartedAt: Date.now(),
           });
+          await touchHeartbeat();
           await logger.info('queue', 'Queue execution started');
           await dispatchWebhookEvent('QUEUE_STARTED', {});
-          await executeNextQueueItem();
           sendResponse({ success: true });
+          executeNextQueueItem().catch(err => console.warn('[AGP:Worker] Start queue error:', err));
           break;
         }
 
@@ -1056,11 +1217,30 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'RESUME_QUEUE': {
-          const state = await getQueueState();
+          const [state, queue] = await Promise.all([getQueueState(), getQueue()]);
+          // If an active item was left in IN_PROGRESS/WAITING_FOR_USER with no active tab, return it to READY so it resumes cleanly
+          if (state.currentItemId) {
+            const stuckItem = queue.find(q => q.id === state.currentItemId);
+            if (stuckItem && (stuckItem.status === 'IN_PROGRESS' || stuckItem.status === 'WAITING_FOR_USER')) {
+              let hasLiveTab = false;
+              if (state.activeTabId) {
+                try {
+                  const tab = await chrome.tabs.get(state.activeTabId);
+                  hasLiveTab = Boolean(tab && !tab.discarded);
+                } catch {
+                  hasLiveTab = false;
+                }
+              }
+              if (!hasLiveTab) {
+                await updateItemStatus(stuckItem.id, 'READY');
+              }
+            }
+          }
           await setQueueState({ ...state, isPaused: false, isRunning: true });
+          await touchHeartbeat();
           await logger.info('queue', 'Queue execution resumed');
-          await executeNextQueueItem();
           sendResponse({ success: true });
+          executeNextQueueItem().catch(err => console.warn('[AGP:Worker] Resume error:', err));
           break;
         }
 
@@ -1073,21 +1253,31 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             post?: Post;
           };
           if (p && Array.isArray(p.groupIds) && p.postId) {
+            await cleanStorageBloat(true);
             const curSettings = await getSettings();
             const delay = typeof p.delaySec === 'number' && p.delaySec >= 0 ? p.delaySec : 0;
             await updateSettings({
               queue: { ...curSettings.queue, delayBetweenItemsSec: delay },
             });
 
-            // Ensure previous window is cleaned up so a fresh dedicated automation window opens
+            // Ensure previous window/tab is cleaned up so a fresh dedicated automation window/tab opens
             const prevWin = await getActivePostingWindowId();
             if (prevWin) {
               try {
                 await chrome.windows.remove(prevWin);
               } catch {}
             }
+            const prevTab = await getActivePostingTabId();
+            if (prevTab) {
+              recyclingTabIds.add(prevTab);
+              try {
+                await chrome.tabs.remove(prevTab);
+              } catch {}
+              setTimeout(() => recyclingTabIds.delete(prevTab), 2000);
+            }
             await setActivePostingWindowId(null);
             await setActivePostingTabId(null);
+            await setTabNavCount(0);
 
             // Persist groups and post if passed directly
             if (p.groups && p.groups.length > 0) {
@@ -1109,7 +1299,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             if (p.post) {
               try {
                 const curPosts = await getPosts();
-                await setPosts([p.post, ...curPosts.filter(x => x.id !== p.post!.id)]);
+                const updatedPosts = [p.post, ...curPosts.filter(x => x.id !== p.post!.id)];
+                if (updatedPosts.length > 15) updatedPosts.length = 15;
+                await setPosts(updatedPosts);
               } catch (pErr) {
                 console.warn('[AGP:Worker] Error syncing post in CREATE_AND_START_QUEUE:', pErr);
               }
@@ -1121,9 +1313,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
               ...state,
               isRunning: true,
               isPaused: false,
+              currentItemId: null,
               activeTabId: null,
               sessionStartedAt: Date.now(),
             });
+            await touchHeartbeat();
             await logger.info('queue', `Sequential posting queue created for ${p.groupIds.length} groups`);
             await dispatchWebhookEvent('QUEUE_STARTED', { count: p.groupIds.length });
 
@@ -1155,6 +1349,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             } catch {}
             await setActivePostingTabId(null);
           }
+          await setTabNavCount(0);
 
           const state = await getQueueState();
           await setQueueState({
@@ -1162,6 +1357,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             isRunning: false,
             isPaused: false,
             currentItemId: null,
+            activeTabId: null,
             expectedGroupId: null,
             expectedGroupName: null,
             expectedGroupUrl: null,
@@ -1173,7 +1369,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'MARK_AS_POSTED': {
-          const state = await getQueueState();
+          const [state, queue] = await Promise.all([getQueueState(), getQueue()]);
           const p = message.payload as { itemId?: string; additionalItemIds?: string[] } | undefined;
           const currentId = p?.itemId || state.currentItemId;
           if (!currentId) {
@@ -1181,41 +1377,52 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             return;
           }
 
-          await recordItemPosted(currentId);
+          // Idempotency guard: prevent duplicate retries from launching concurrent navigations!
+          const targetItem = queue.find(q => q.id === currentId);
+          if (!targetItem || targetItem.status === 'POSTED' || targetItem.status === 'SKIPPED') {
+            sendResponse({ success: true, alreadyHandled: true });
+            return;
+          }
 
-          // Mark any additional cross-posted groups (e.g. 9 groups selected via "Add groups")
-          const additionalItemIds = p?.additionalItemIds || [];
-          if (Array.isArray(additionalItemIds) && additionalItemIds.length > 0) {
-            for (const addId of additionalItemIds) {
-              if (addId && addId !== currentId) {
-                try {
-                  await recordItemPosted(addId);
-                } catch (recErr) {
-                  console.warn(`[AGP:Worker] Error marking additional item ${addId} as posted:`, recErr);
-                }
-              }
-            }
-            console.log(`[AGP:Worker] Multi-group cross-post: marked ${additionalItemIds.length} extra groups as POSTED.`);
+          const additionalItemIds = Array.isArray(p?.additionalItemIds) ? p!.additionalItemIds : [];
+          const allPostedIds = [currentId, ...additionalItemIds.filter(id => id && id !== currentId)];
+          await recordItemsPostedBatch(allPostedIds);
+          await touchHeartbeat();
+
+          if (additionalItemIds.length > 0) {
+            console.log(`[AGP:Worker] Multi-group cross-post: batch-marked ${additionalItemIds.length} extra groups as POSTED.`);
           }
 
           showNotification('Post Completed', 'Group marked as posted.').catch(() => {});
           dispatchWebhookEvent('POST_MARKED_POSTED', { itemId: currentId, additionalCount: additionalItemIds.length }).catch(() => {});
 
-          const settings = await getSettings();
-          if (!state.isPaused) {
-            await setQueueState({ ...state, isRunning: true });
-            if (settings.queue.delayBetweenItemsSec > 0) {
-              await runPacingDelay(settings.queue.delayBetweenItemsSec);
-            }
-            await executeNextQueueItem();
-          }
+          const freshState = await getQueueState();
+          await setQueueState({ ...freshState, currentItemId: null });
 
+          // CRITICAL: Acknowledge immediately BEFORE pacing delay or tab navigation so content script NEVER triggers retry storm!
           sendResponse({ success: true });
+
+          const settings = await getSettings();
+          if (!freshState.isPaused && freshState.isRunning) {
+            (async () => {
+              try {
+                if (settings.queue.delayBetweenItemsSec > 0) {
+                  await runPacingDelay(settings.queue.delayBetweenItemsSec);
+                }
+                const afterDelayState = await getQueueState();
+                if (afterDelayState.isRunning && !afterDelayState.isPaused) {
+                  await executeNextQueueItem();
+                }
+              } catch (advErr) {
+                console.error('[AGP:Worker] Error advancing after MARK_AS_POSTED:', advErr);
+              }
+            })();
+          }
           break;
         }
 
         case 'SKIP_CURRENT_ITEM': {
-          const state = await getQueueState();
+          const [state, queue] = await Promise.all([getQueueState(), getQueue()]);
           const p = message.payload as { itemId?: string; reason?: string } | undefined;
           const currentId = p?.itemId || state.currentItemId;
           if (!currentId) {
@@ -1223,17 +1430,48 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             return;
           }
 
-          const reason = p?.reason || 'Auto-skipped (posting unavailable or wrong group)';
-          await recordItemSkipped(currentId, reason);
-          await dispatchWebhookEvent('POST_SKIPPED', { itemId: currentId, reason });
-
-          // Keep the dedicated automation window alive and smoothly navigate to the next group!
-          if (!state.isPaused) {
-            await setQueueState({ ...state, isRunning: true });
-            await executeNextQueueItem();
+          // Idempotency guard: ignore duplicate retries if item already handled
+          const targetItem = queue.find(q => q.id === currentId);
+          if (!targetItem || targetItem.status === 'POSTED' || targetItem.status === 'SKIPPED') {
+            sendResponse({ success: true, alreadyHandled: true });
+            return;
           }
 
+          const reason = p?.reason || 'Auto-skipped (posting unavailable or wrong group)';
+          await recordItemSkipped(currentId, reason);
+          await touchHeartbeat();
+          dispatchWebhookEvent('POST_SKIPPED', { itemId: currentId, reason }).catch(() => {});
+
+          const freshState = await getQueueState();
+          await setQueueState({ ...freshState, currentItemId: null });
+
+          // Acknowledge immediately BEFORE navigating to next group!
           sendResponse({ success: true });
+
+          if (!freshState.isPaused && freshState.isRunning) {
+            executeNextQueueItem().catch(advErr => {
+              console.error('[AGP:Worker] Error advancing after SKIP_CURRENT_ITEM:', advErr);
+            });
+          }
+          break;
+        }
+
+        case 'RETRY_CURRENT_ITEM': {
+          const p = message.payload as { itemId?: string } | undefined;
+          const state = await getQueueState();
+          const targetId = p?.itemId || state.currentItemId;
+          if (!targetId) {
+            sendResponse({ success: false, error: 'No item specified to retry' });
+            return;
+          }
+          try {
+            await updateItemStatus(targetId, 'READY');
+            await setQueueState({ ...state, isRunning: true, isPaused: false, currentItemId: null });
+            sendResponse({ success: true });
+            executeNextQueueItem().catch(err => console.warn('[AGP:Worker] Retry advance error:', err));
+          } catch (retryErr: unknown) {
+            sendResponse({ success: false, error: retryErr instanceof Error ? retryErr.message : String(retryErr) });
+          }
           break;
         }
 
@@ -1249,10 +1487,15 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'FB_PAGE_DETECTED': {
+          await touchHeartbeat(sender.tab?.id);
           const state = await getQueueState();
           if (state.currentItemId) {
             try {
-              await updateItemStatus(state.currentItemId, 'IN_PROGRESS');
+              const queue = await getQueue();
+              const cur = queue.find(q => q.id === state.currentItemId);
+              if (cur && (cur.status === 'READY' || cur.status === 'PENDING' || cur.status === 'WAITING_FOR_USER')) {
+                await updateItemStatus(state.currentItemId, 'IN_PROGRESS');
+              }
             } catch (err) {
               // Ignore
             }
@@ -1263,16 +1506,28 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
         case 'GET_ACTIVE_POST_FOR_TAB': {
           // STRICT TAB ISOLATION:
-          // Check if sender tab is inside our dedicated posting automation window.
-          // Never run queue automation / post injection on the user's personal Facebook tabs in their regular window!
+          // Check if sender tab is inside our dedicated posting automation window or matches active mobile posting session.
           const activeWinId = await getActivePostingWindowId();
           const activeTId = await getActivePostingTabId();
           const curQueueState = await getQueueState();
+          const senderUrl = sender.tab?.url || (message.payload as { url?: string })?.url || '';
+          const mobileMode = await isMobileBrowser();
+
+          const expectedSlug = (curQueueState.expectedGroupId || '').replace(/^grp_/, '').toLowerCase();
+          const urlMatchesActiveRun = Boolean(
+            mobileMode &&
+            curQueueState.isRunning &&
+            !curQueueState.isPaused &&
+            expectedSlug &&
+            senderUrl.toLowerCase().includes(expectedSlug)
+          );
+
           const isAutomationTab = Boolean(
             sender.tab && (
               sender.tab.id === activeTId ||
               (activeWinId && sender.tab.windowId === activeWinId) ||
-              sender.tab.id === curQueueState.activeTabId
+              sender.tab.id === curQueueState.activeTabId ||
+              urlMatchesActiveRun
             )
           );
 
@@ -1281,6 +1536,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             sendResponse({ success: true, payload: null, isUserTab: true });
             return;
           }
+
+          await touchHeartbeat(sender.tab?.id);
 
           const [queue, state, groups, posts, templates] = await Promise.all([
             getQueue(),
@@ -1294,13 +1551,20 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             ? queue.find(q => q.id === state.currentItemId) || null
             : null;
 
-          const senderUrl = sender.tab?.url || (message.payload as { url?: string })?.url || '';
+          // Never return an already-POSTED or SKIPPED item
+          if (activeItem && (activeItem.status === 'POSTED' || activeItem.status === 'SKIPPED')) {
+            activeItem = null;
+          }
 
           if (!activeItem && senderUrl) {
-            const matchedGroup = groups.find(g => senderUrl.includes(g.groupId || '') || (g.url && senderUrl.includes(g.url)));
+            const matchedGroup = groups.find(g => (g.groupId && senderUrl.includes(g.groupId)) || (g.url && senderUrl.includes(g.url)));
             if (matchedGroup) {
               activeItem = queue.find(q => q.groupId === matchedGroup.id && (q.status === 'READY' || q.status === 'IN_PROGRESS' || q.status === 'WAITING_FOR_USER')) || null;
             }
+          }
+
+          if (!activeItem && state.isRunning && !state.isPaused) {
+            activeItem = queue.find(q => q.status === 'IN_PROGRESS' || q.status === 'WAITING_FOR_USER') || findNextExecutableItem(queue);
           }
 
           if (!activeItem) {
@@ -1309,7 +1573,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           }
 
           const group = groups.find(g => g.id === activeItem!.groupId) || null;
-          const post = posts.find(p => p.id === activeItem!.postId) || null;
+          const post = posts.find(p => p.id === activeItem!.postId) || posts[0] || null;
 
           let cleanCaption = '';
           if (activeItem.caption) {
@@ -1410,9 +1674,10 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
         case 'FOCUS_POSTING_TAB':
         case 'FOCUS_ACTIVE_POSTING_TAB': {
-          const focusWin = await getActivePostingWindowId();
+          const mobileMode = await isMobileBrowser();
+          const focusWin = mobileMode ? null : await getActivePostingWindowId();
           const focusTab = await getActivePostingTabId();
-          if (focusWin) {
+          if (!mobileMode && focusWin && chrome.windows?.update) {
             try {
               await chrome.windows.update(focusWin, { focused: true });
             } catch {}
@@ -1420,9 +1685,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           if (focusTab) {
             try {
               await chrome.tabs.update(focusTab, { active: true });
-              const tab = await chrome.tabs.get(focusTab);
-              if (tab.windowId) {
-                await chrome.windows.update(tab.windowId, { focused: true });
+              if (!mobileMode && chrome.windows?.update) {
+                const tab = await chrome.tabs.get(focusTab);
+                if (tab.windowId) {
+                  await chrome.windows.update(tab.windowId, { focused: true });
+                }
               }
             } catch {}
           }
@@ -1487,7 +1754,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
           if (targetTab && targetTab.id) {
             await chrome.tabs.update(targetTab.id, { url: searchUrl, active: true });
-            if (targetTab.windowId) {
+            const mobileMode = await isMobileBrowser();
+            if (!mobileMode && targetTab.windowId && chrome.windows?.update) {
               try { await chrome.windows.update(targetTab.windowId, { focused: true }); } catch (_) {}
             }
           } else {
@@ -1568,6 +1836,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         }
 
         case 'KEEPALIVE_PING': {
+          await touchHeartbeat(sender.tab?.id);
           sendResponse({ success: true, timestamp: Date.now() });
           break;
         }
@@ -1609,6 +1878,9 @@ if (typeof chrome !== 'undefined' && chrome.windows?.onRemoved) {
 
 // Monitor tab removal to cleanly reset tab reference and auto-recover queue if tab dies
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if (recyclingTabIds.has(tabId)) {
+    return;
+  }
   const currentTabId = await getActivePostingTabId();
   if (tabId === currentTabId) {
     console.log('[AGP:Worker] Posting tab closed. Checking if queue needs auto-recovery...');
@@ -1641,6 +1913,11 @@ async function runQueueWatchdogCheck(): Promise<void> {
     const state = await getQueueState();
     if (!state.isRunning || state.isPaused) return;
 
+    // Do not overlap with an in-flight tab transition
+    if (queueAdvancePromise && Date.now() - queueAdvanceStartedAt < 25000) {
+      return;
+    }
+
     // Reset SW activity to prevent Chrome MV3 dormancy
     try { await chrome.runtime.getPlatformInfo(); } catch (_) {}
 
@@ -1654,7 +1931,7 @@ async function runQueueWatchdogCheck(): Promise<void> {
       );
       if (!remainingUnposted) {
         console.log('[AGP:Watchdog] All queue items processed. Marking session complete.');
-        await setQueueState({ ...state, isRunning: false, currentItemId: null });
+        await setQueueState({ ...state, isRunning: false, currentItemId: null, activeTabId: null });
         await showNotification('Queue Completed', 'All eligible items in the posting queue have been processed.');
         return;
       }
@@ -1667,7 +1944,7 @@ async function runQueueWatchdogCheck(): Promise<void> {
       return;
     }
 
-    // Case 2: An item is active in the queue - check for stall / hang (> 75 seconds)
+    // Case 2: An item is active in the queue - check status, stall, or dead tab
     if (state.currentItemId) {
       const currentItem = queue.find(q => q.id === state.currentItemId);
       if (!currentItem) {
@@ -1676,21 +1953,42 @@ async function runQueueWatchdogCheck(): Promise<void> {
         return;
       }
 
-      // If item has been in progress for > 75 seconds without posting/skipping, auto-recover!
-      const timeInProgress = currentItem.startedAt ? Date.now() - currentItem.startedAt : 0;
-      if (timeInProgress > 75000) {
-        console.warn(`[AGP:Watchdog] Item ${currentItem.id} stalled for ${Math.round(timeInProgress / 1000)}s (>75s). Auto-skipping to keep queue flowing...`);
-        await recordItemSkipped(currentItem.id, 'Watchdog auto-recovery: Response took too long (>75s)');
+      // If current item already finished (POSTED / SKIPPED / FAILED) while queue is active, advance immediately!
+      if (currentItem.status === 'POSTED' || currentItem.status === 'SKIPPED' || currentItem.status === 'FAILED') {
+        console.log(`[AGP:Watchdog] Current item ${currentItem.id} already ${currentItem.status}. Advancing to next item...`);
+        await setQueueState({ ...state, currentItemId: null });
         await executeNextQueueItem();
         return;
       }
 
-      // Case 3: Check if active tab is still alive
+      // If item has been in progress for > 75 seconds without posting/skipping, auto-recover!
+      const lastHb = await getLastHeartbeatAt();
+      const hasFreshHeartbeat = lastHb > 0 && Date.now() - lastHb < 20000;
+      const effectiveStart = currentItem.startedAt || lastHb || state.sessionStartedAt || 0;
+      const timeInProgress = currentItem.startedAt ? Date.now() - currentItem.startedAt : (effectiveStart ? Date.now() - effectiveStart : 0);
+
+      // Give active video uploads extra grace up to 150s while heartbeat is alive; otherwise recover at >75s
+      const posts = await getPosts();
+      const post = posts.find(p => p.id === currentItem.postId);
+      const isVideoPost = Boolean(post?.images?.some(m => m.includes('video') || m.includes('data:video') || m.endsWith('.mp4')));
+      const isStalled = isVideoPost && hasFreshHeartbeat ? timeInProgress > 150000 : timeInProgress > 75000;
+
+      if (isStalled) {
+        console.warn(`[AGP:Watchdog] Item ${currentItem.id} stalled for ${Math.round(timeInProgress / 1000)}s (>75s). Recycling tab & auto-skipping to keep queue flowing...`);
+        forceTabRecycleNext = true;
+        await recordItemSkipped(currentItem.id, 'Watchdog auto-recovery: Response took too long (>75s)');
+        await setQueueState({ ...state, currentItemId: null });
+        await executeNextQueueItem();
+        return;
+      }
+
+      // Case 3: Check if active tab is still alive and not discarded by Android memory manager
       if (state.activeTabId) {
         try {
           const tab = await chrome.tabs.get(state.activeTabId);
-          if (!tab) {
-            console.warn('[AGP:Watchdog] Active posting tab is dead. Auto-recovering next item...');
+          if (!tab || tab.discarded) {
+            console.warn('[AGP:Watchdog] Active posting tab is dead or discarded. Auto-recovering next item...');
+            forceTabRecycleNext = true;
             await setActivePostingTabId(null);
             await executeNextQueueItem();
           }
@@ -1713,8 +2011,12 @@ if (!watchdogIntervalId) {
 
 // 2. Alarm watchdog fallback (wakes up the SW if it goes dormant)
 try {
-  chrome.alarms.create('AGP_QUEUE_WATCHDOG', { periodInMinutes: 1 });
-} catch (_) {}
+  chrome.alarms.create('AGP_QUEUE_WATCHDOG', { periodInMinutes: 0.5 });
+} catch {
+  try {
+    chrome.alarms.create('AGP_QUEUE_WATCHDOG', { periodInMinutes: 1 });
+  } catch (_) {}
+}
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'AGP_QUEUE_WATCHDOG') {
@@ -1726,6 +2028,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'AGP_QUEUE_KEEPALIVE') {
     port.onMessage.addListener(async () => {
+      await touchHeartbeat();
       try {
         port.postMessage({ type: 'PONG', timestamp: Date.now() });
       } catch (_) {}

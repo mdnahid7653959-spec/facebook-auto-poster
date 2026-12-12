@@ -11,6 +11,8 @@ import {
   getGroups,
   setGroups,
   getPosts,
+  getHistory,
+  setHistory,
   addHistory,
 } from '../storage/chrome-storage';
 import { transitionQueueItem } from './state-machine';
@@ -204,6 +206,90 @@ export async function recordItemPosted(itemId: string, notes?: string): Promise<
   await logger.success('queue', `Post marked as POSTED for group: ${group ? group.name : updatedItem.groupId}`);
 
   return updatedItem;
+}
+
+/**
+ * Batch-marks multiple items as POSTED in single atomic storage writes.
+ * Prevents slow sequential writes across 10+ groups from saturating mobile storage IPC.
+ */
+export async function recordItemsPostedBatch(itemIds: string[], notes?: string): Promise<QueueItem[]> {
+  const uniqueIds = Array.from(new Set(itemIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+
+  const [queue, groups, posts, existingHistory] = await Promise.all([
+    getQueue(),
+    getGroups(),
+    getPosts(),
+    getHistory(),
+  ]);
+
+  const now = Date.now();
+  const updatedItems: QueueItem[] = [];
+  const newHistory: HistoryRecord[] = [];
+  let groupsModified = false;
+
+  for (const itemId of uniqueIds) {
+    const idx = queue.findIndex(q => q.id === itemId);
+    if (idx === -1) continue;
+    if (queue[idx].status === 'POSTED') continue;
+
+    const updatedItem = transitionQueueItem(queue[idx], 'POSTED');
+    queue[idx] = updatedItem;
+    updatedItems.push(updatedItem);
+
+    const group = groups.find(
+      g =>
+        g.id === updatedItem.groupId ||
+        (g.groupId && g.groupId.toLowerCase() === updatedItem.groupId.toLowerCase())
+    );
+    const post = posts.find(p => p.id === updatedItem.postId);
+
+    const durationSeconds = updatedItem.startedAt
+      ? Math.max(1, Math.round((now - updatedItem.startedAt) / 1000))
+      : undefined;
+
+    newHistory.push({
+      id: generateId('hist'),
+      queueItemId: updatedItem.id,
+      groupId: updatedItem.groupId,
+      groupName: group ? group.name : updatedItem.groupName || 'Unknown Group',
+      groupUrl: group ? group.url : updatedItem.groupUrl || '',
+      postId: updatedItem.postId,
+      postTitle: post ? post.title : 'Untitled Post',
+      productName: post ? post.productName : '',
+      status: 'POSTED',
+      postedAt: now,
+      notes: notes || 'Confirmed posting on Facebook',
+      durationSeconds,
+    });
+
+    if (group) {
+      group.postCount = (group.postCount || 0) + 1;
+      group.lastPostedAt = now;
+      group.status = 'POSTED';
+      groupsModified = true;
+    }
+  }
+
+  if (updatedItems.length === 0) return [];
+
+  const writePromises: Promise<unknown>[] = [setQueue(queue)];
+  if (newHistory.length > 0) {
+    const combinedHistory = [...newHistory, ...existingHistory];
+    if (combinedHistory.length > 500) combinedHistory.length = 500;
+    writePromises.push(setHistory(combinedHistory));
+  }
+  if (groupsModified) {
+    writePromises.push(setGroups(groups));
+  }
+
+  await Promise.all(writePromises);
+  await logger.success(
+    'queue',
+    `Marked ${updatedItems.length} group(s) as POSTED`
+  );
+
+  return updatedItems;
 }
 
 /**

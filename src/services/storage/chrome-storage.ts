@@ -458,6 +458,10 @@ export async function savePost(post: Post): Promise<void> {
   } else {
     posts.unshift(post);
   }
+  // Keep latest 15 posts so archived multi-MB media uploads never exhaust mobile storage IPC
+  if (posts.length > 15) {
+    posts.length = 15;
+  }
   await setPosts(posts);
 }
 
