@@ -4142,16 +4142,53 @@ function hideSyncOverlayBanner() {
 // Runtime message listener for group discovery commands and session detection
 let currentScanAbortController: AbortController | null = null;
 let lastDiscoveryMetrics: any = null;
+let isSyncDiscoveryActive = false;
+
+async function waitForJoinsHydration(maxMs = 6000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < maxMs) {
+    const anchors = document.querySelectorAll('a[href*="/groups/"]').length;
+    const bodyText = (document.body?.innerText || '').toLowerCase();
+    if (
+      anchors >= 3 ||
+      bodyText.includes('all groups you') ||
+      bodyText.includes('groups you') ||
+      bodyText.includes('আপনার যোগ দেওয়া') ||
+      bodyText.includes("you haven't joined any groups")
+    ) {
+      // Give React 300ms to finish rendering initial group cards
+      await new Promise(r => setTimeout(r, 300));
+      return;
+    }
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
   if (message.type === 'START_GROUP_DISCOVERY') {
+    const asyncMode = Boolean((message as any).asyncMode);
+    if (asyncMode) {
+      sendResponse({ success: true, started: true });
+    }
+
     (async () => {
+      if (isSyncDiscoveryActive) {
+        if (!asyncMode) {
+          sendResponse({ success: false, error: 'Discovery scan already running on this page.' });
+        }
+        return;
+      }
+      isSyncDiscoveryActive = true;
+      userRequestedDiscoveryFinish = false;
+
       try {
         console.log('[AGP:Content] Starting deep group discovery scan on current Facebook page...');
+        await waitForJoinsHydration(6000);
+
         const userProfile = detectFacebookUserProfile();
         const accountContext = userProfile.userId || userProfile.name || undefined;
 
-        // Show prominent overlay banner on Facebook popup window (matching screenshot)
+        // Show prominent overlay banner on Facebook popup window
         showSyncOverlayBanner();
 
         // Install GraphQL interceptor to capture groups from network responses
@@ -4159,8 +4196,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
         const result = await performProgressiveGroupScan({
           maxRounds: 350,
-          stagnantLimit: 35,
-          scrollDelayMs: 300,
+          stagnantLimit: 24,
+          scrollDelayMs: 280,
           accountContext,
           shouldStop: () => userRequestedDiscoveryFinish,
           onBatchDiscovered: async (items, totalSoFar, metrics) => {
@@ -4178,13 +4215,15 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
             try {
               // Send live batch to background service worker and popup
-              chrome.runtime.sendMessage({
+              safeSendMessage({
                 type: 'GROUP_BATCH_DISCOVERED',
                 payload: {
                   liveGroups: allItems,
                   verifiedCount: allItems.length,
                   duplicatesRemoved: metrics?.duplicatesRemoved || 0,
                   debugMetrics: metrics,
+                  accountContext,
+                  profile: userProfile,
                 },
               });
             } catch { }
@@ -4201,7 +4240,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
             const totalCount = Math.max(count, interceptedCount);
             updateSyncOverlayBanner(totalCount, targetTotal);
             try {
-              chrome.runtime.sendMessage({
+              safeSendMessage({
                 type: 'GROUP_DISCOVERY_PROGRESS',
                 payload: {
                   foundCount: totalCount,
@@ -4235,27 +4274,45 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
         hideSyncOverlayBanner();
 
-        sendResponse({
-          success: true,
-          payload: {
-            groups: allGroups,
-            sourceUrl: window.location.href,
-            isLoggedIn: result.isLoggedIn,
-            totalFoundOnPage: totalFound,
-            profile: userProfile,
-            outcome: result.outcome,
-            completionReason: result.completionReason,
-            isPartial: result.isPartial,
-            debugMetrics: result.debugMetrics,
-          },
-        });
+        const finalPayload = {
+          groups: allGroups,
+          sourceUrl: window.location.href,
+          isLoggedIn: result.isLoggedIn,
+          totalFoundOnPage: totalFound,
+          profile: userProfile,
+          outcome: result.outcome,
+          completionReason: result.completionReason,
+          isPartial: result.isPartial,
+          debugMetrics: result.debugMetrics,
+        };
+
+        if (asyncMode) {
+          safeSendMessage({
+            type: 'GROUP_DISCOVERY_FINISHED',
+            payload: finalPayload,
+          });
+        } else {
+          sendResponse({
+            success: true,
+            payload: finalPayload,
+          });
+        }
       } catch (err: unknown) {
         hideSyncOverlayBanner();
         const errorMsg = err instanceof Error ? err.message : String(err);
-        sendResponse({ success: false, error: errorMsg });
+        if (asyncMode) {
+          safeSendMessage({
+            type: 'GROUP_DISCOVERY_FINISHED',
+            error: errorMsg,
+          });
+        } else {
+          sendResponse({ success: false, error: errorMsg });
+        }
+      } finally {
+        isSyncDiscoveryActive = false;
       }
     })();
-    return true; // Keep message channel open for async response
+    return !asyncMode; // Only keep channel open synchronously when asyncMode is false
   }
 
   if (message.type === 'CANCEL_GROUP_DISCOVERY') {
@@ -4284,10 +4341,13 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
   if (message.type === 'GET_FACEBOOK_USER_INFO') {
     (async () => {
       try {
+        if (isFacebookSearchPage()) {
+          renderAutoJoinerDock();
+        }
         const isLoggedIn = checkFacebookLoginStatus();
         const profile = detectFacebookUserProfile();
         const scanResult = scanPageForGroups(profile.userId || profile.name || undefined);
-        let groups = scanResult.items;
+        const groups = scanResult.items;
 
         sendResponse({
           success: true,
@@ -4303,6 +4363,16 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       }
     })();
     return true; // Keep message port open for async response
+  }
+
+  if (message.type === 'AGP_ENSURE_SEARCH_DOCK') {
+    if (isFacebookSearchPage()) {
+      renderAutoJoinerDock();
+    } else {
+      inspectPageAndConnect();
+    }
+    sendResponse({ success: true, isSearchPage: isFacebookSearchPage() });
+    return false;
   }
 
   /* ================= AUTO-JOINER HANDLERS ================= */
@@ -4385,26 +4455,32 @@ function installGraphQLInterceptor() {
   console.log('[AGP:Content] GraphQL response interceptor installed');
 }
 
+function decodeUnicodeJsonEscapes(str: string): string {
+  try {
+    return str
+      .replace(/\\u([\dA-Fa-f]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\\//g, '/');
+  } catch {
+    return str;
+  }
+}
+
 function extractGroupsFromGraphQLResponse(text: string) {
   try {
-    // Pattern: {"__typename":"Group","id":"123","name":"..."}
-    const regex = /"__typename"\s*:\s*"Group"[^}]*?"id"\s*:\s*"(\d+)"[^}]*?"name"\s*:\s*"([^"]+)"/g;
-    let m: RegExpExecArray | null;
-    while ((m = regex.exec(text)) !== null) {
-      const gId = m[1];
-      const gName = m[2].trim();
-      if (gId && gName && gName.length >= 2) {
-        interceptedGroups.set(gId, { name: gName, id: gId });
-      }
-    }
-
-    // Pattern: "node":{"__typename":"Group","id":"123","name":"..."}
-    const nodeRegex = /"node"\s*:\s*\{\s*"__typename"\s*:\s*"Group"\s*,\s*"id"\s*:\s*"(\d+)"\s*,\s*"name"\s*:\s*"([^"]+)"/g;
-    while ((m = nodeRegex.exec(text)) !== null) {
-      const gId = m[1];
-      const gName = m[2].trim();
-      if (gId && gName && gName.length >= 2) {
-        interceptedGroups.set(gId, { name: gName, id: gId });
+    const patterns = [
+      /"__typename"\s*:\s*"Group"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g,
+      /"__typename"\s*:\s*"Group"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"/g,
+      /"node"\s*:\s*\{[\s\S]{0,160}?"__typename"\s*:\s*"Group"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g,
+    ];
+    for (const regex of patterns) {
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(text)) !== null) {
+        const gId = /^\d+$/.test(m[1]) ? m[1] : m[2];
+        const rawName = /^\d+$/.test(m[1]) ? m[2] : m[1];
+        const gName = decodeUnicodeJsonEscapes((rawName || '').trim());
+        if (gId && gName && gName.length >= 2) {
+          interceptedGroups.set(gId, { name: gName, id: gId });
+        }
       }
     }
 
@@ -4433,7 +4509,10 @@ function getInterceptedGroupsAsDiscovered() {
 
 async function triggerAutoScanIfJoinsPage() {
   const href = window.location.href.toLowerCase();
-  if ((href.includes('/groups/joins') || href.includes('category=membership')) && !isAutoScanningJoins) {
+  if ((href.includes('/groups/joins') || href.includes('category=membership')) && !isAutoScanningJoins && !isSyncDiscoveryActive) {
+    // Yield briefly so background-triggered START_GROUP_DISCOVERY can claim the scan without running two scans concurrently
+    await new Promise(r => setTimeout(r, 750));
+    if (isSyncDiscoveryActive || isAutoScanningJoins) return;
     isAutoScanningJoins = true;
     console.log('[AGP:Content] Detected Your Groups page (/groups/joins/)! Starting full auto-scan of all joined groups...');
     showToast('AI Group Poster: Auto-scanning your joined groups...');

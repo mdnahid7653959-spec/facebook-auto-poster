@@ -263,6 +263,42 @@ describe('Group Discovery & Name Extraction', () => {
         url: 'https://www.facebook.com/groups/puratoncomputer/',
       })).toBe(false);
     });
+
+    it('verifyGroupCandidate keeps joined group even when outer fallback container includes another group with a Join button', async () => {
+      const { verifyGroupCandidate } = await import('../src/services/facebook/selectors/selector-adapter');
+
+      const otherAnchor = {
+        href: 'https://www.facebook.com/groups/othergroup222/',
+        getAttribute: () => 'https://www.facebook.com/groups/othergroup222/',
+      };
+      const joinBtn = {
+        textContent: 'Join',
+        getAttribute: () => null,
+      };
+      const joinedAnchor: any = {
+        href: 'https://www.facebook.com/groups/sylhet.bike.bazar/',
+        textContent: 'Sylhet Bike Bazar',
+        getAttribute: (k: string) => (k === 'href' ? 'https://www.facebook.com/groups/sylhet.bike.bazar/' : null),
+        closest: () => null,
+        querySelectorAll: () => [],
+        querySelector: () => null,
+      };
+      const sharedContainer = {
+        textContent: 'Sylhet Bike Bazar · Public group · 12K members',
+        querySelectorAll: (sel: string) => {
+          if (sel.includes('a[href*="/groups/"]')) return [joinedAnchor, otherAnchor];
+          if (sel.includes('button')) return [joinBtn];
+          return [];
+        },
+        querySelector: () => null,
+      };
+      joinedAnchor.parentElement = { parentElement: sharedContainer };
+
+      const res = verifyGroupCandidate(joinedAnchor as unknown as HTMLAnchorElement);
+      expect(res.valid).toBe(true);
+      expect(res.groupId).toBe('sylhet.bike.bazar');
+      expect(res.name).toBe('Sylhet Bike Bazar');
+    });
   });
 });
 

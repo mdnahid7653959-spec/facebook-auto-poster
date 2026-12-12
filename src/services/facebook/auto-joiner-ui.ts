@@ -299,7 +299,7 @@ export async function renderAutoJoinerDock(config?: AutoJoinConfig) {
   const controller = AutoJoinerController.getInstance();
   const state = controller.getState();
 
-  if (!autoJoinContainer) {
+  if (!autoJoinContainer || (document.body && !document.body.contains(autoJoinContainer))) {
     autoJoinContainer = document.createElement('div');
     autoJoinContainer.id = 'agp-auto-joiner-root';
     const isMobileViewport = window.innerWidth <= 640;
@@ -1673,7 +1673,7 @@ function updateDockContent(state: AutoJoinState, initialConfig?: AutoJoinConfig)
 
       <!-- Footer Actions -->
       <div class="footer-actions">
-        <span style="font-size: 10px; color: #85858b;">Groups saved locally</span>
+        <button id="btn-save-search-groups" class="link-btn" style="color: #4cc38a;" title="Save discovered groups to My Groups list">Save found (${detectedGroupCount})</button>
         <button id="btn-view-groups" class="link-btn">View groups and queue</button>
       </div>
     </div>
@@ -1701,6 +1701,55 @@ function attachDockEventListeners(state: AutoJoinState, initialConfig?: AutoJoin
   shadowRoot.getElementById('agp-dock-min')?.addEventListener('click', () => {
     isDockMinimized = true;
     updateDockContent(state, initialConfig);
+  });
+
+  shadowRoot.getElementById('btn-save-search-groups')?.addEventListener('click', async () => {
+    const cards = scanPageForGroupCards();
+    if (cards.length === 0) {
+      showDockToast('⚠️ No groups detected yet. Scroll page briefly.');
+      return;
+    }
+    try {
+      const existing = await getGroups();
+      const map = new Map(existing.map(g => [(g.groupId || g.id).toLowerCase(), g]));
+      let added = 0;
+      const now = Date.now();
+      for (const c of cards) {
+        const key = (c.item.groupId || c.item.id).toLowerCase();
+        if (!map.has(key)) {
+          const grp: Group = {
+            id: `grp_${c.item.groupId.replace(/[^a-zA-Z0-9_-]/g, '') || generateId('g')}`,
+            groupId: c.item.groupId,
+            name: c.item.name,
+            url: c.item.url,
+            category: 'Search Result',
+            privacy: c.item.privacy,
+            enabled: true,
+            selected: false,
+            status: 'READY',
+            postCount: 0,
+            verified: true,
+            source: 'facebook-ui',
+            createdAt: now,
+            updatedAt: now,
+          };
+          existing.unshift(grp);
+          map.set(key, grp);
+          added++;
+        }
+      }
+      await setGroups(existing);
+      if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+        chrome.runtime.sendMessage({
+          type: 'AUTO_JOIN_SAVE_GROUPS',
+          payload: { count: added, total: existing.length },
+        });
+      }
+      showDockToast(`✅ Saved ${added} new groups (${existing.length} total in extension)!`);
+    } catch (err) {
+      console.warn('[AGP:SearchPoster] Save found groups error:', err);
+      showDockToast('⚠️ Could not save groups right now.');
+    }
   });
 
   shadowRoot.getElementById('btn-view-groups')?.addEventListener('click', () => {

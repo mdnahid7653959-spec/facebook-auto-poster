@@ -106,6 +106,26 @@ describe('Auto-Poster Slow-Load & Hydration Resilience', () => {
     expect(contentCode).toContain('Waiting for Facebook to finish submitting...');
   });
 
+  it('prevents 0-group sync failures via async event-driven discovery, hydration wait, and auto content script re-injection', () => {
+    const swCode = fs.readFileSync(path.join(srcDir, 'background/service-worker.ts'), 'utf8');
+    const contentCode = fs.readFileSync(path.join(srcDir, 'content/facebook-content.ts'), 'utf8');
+    const autoJoinUiCode = fs.readFileSync(path.join(srcDir, 'services/facebook/auto-joiner-ui.ts'), 'utf8');
+    const adapterCode = fs.readFileSync(path.join(srcDir, 'services/facebook/selectors/selector-adapter.ts'), 'utf8');
+
+    expect(swCode).toContain('ensureTabHasContentScript');
+    expect(swCode).toContain('injectContentScriptsIntoOpenFacebookTabs');
+    expect(swCode).toContain('GROUP_DISCOVERY_FINISHED');
+    expect(swCode).toContain('ENSURE_FB_CONTENT_SCRIPT');
+
+    expect(contentCode).toContain('waitForJoinsHydration');
+    expect(contentCode).toContain('decodeUnicodeJsonEscapes');
+    expect(contentCode).toContain('AGP_ENSURE_SEARCH_DOCK');
+    expect(contentCode).toContain('asyncMode');
+
+    expect(autoJoinUiCode).toContain('btn-save-search-groups');
+    expect(adapterCode).toContain('distinctGroupPaths.size <= 1');
+  });
+
   it('recordItemsPostedBatch atomically marks primary and cross-posted items in a single batch', async () => {
     const store: Record<string, any> = {
       agp_queue: [

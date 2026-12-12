@@ -72,6 +72,64 @@ if (typeof chrome !== 'undefined' && chrome.action?.onClicked) {
   });
 }
 
+function getContentScriptFiles(): { isolated: string; mainWorld?: string } {
+  try {
+    const scripts = chrome.runtime.getManifest?.()?.content_scripts || [];
+    const isolated = scripts[0]?.js?.[0] || 'facebook-content.js';
+    const mainWorld = scripts[1]?.js?.[0];
+    return { isolated, mainWorld };
+  } catch {
+    return { isolated: 'facebook-content.js' };
+  }
+}
+
+async function ensureTabHasContentScript(tabId: number): Promise<boolean> {
+  const isReady = await new Promise<boolean>(resolve => {
+    try {
+      chrome.tabs.sendMessage(tabId, { type: 'CHECK_FACEBOOK_SESSION' }, res => {
+        resolve(!chrome.runtime.lastError && Boolean(res?.success));
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+  if (isReady) return true;
+
+  if (!chrome.scripting?.executeScript) return false;
+  const { isolated, mainWorld } = getContentScriptFiles();
+  try {
+    if (mainWorld) {
+      await chrome.scripting
+        .executeScript({
+          target: { tabId },
+          files: [mainWorld],
+          world: 'MAIN',
+        })
+        .catch(() => {});
+    }
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: [isolated],
+    });
+    await new Promise(r => setTimeout(r, 350));
+    return true;
+  } catch (e) {
+    console.warn('[AGP:Worker] Content script injection fallback note:', e);
+    return false;
+  }
+}
+
+async function injectContentScriptsIntoOpenFacebookTabs(): Promise<void> {
+  try {
+    const fbTabs = await chrome.tabs.query({ url: ['*://*.facebook.com/*', '*://facebook.com/*'] });
+    for (const tab of fbTabs) {
+      if (tab.id) {
+        await ensureTabHasContentScript(tab.id);
+      }
+    }
+  } catch {}
+}
+
 // Lifecycle installation
 chrome.runtime.onInstalled.addListener(async (details) => {
   console.log('[AGP:Background] Extension installed/updated:', details.reason);
@@ -89,6 +147,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     if (!templates || templates.length === 0) {
       await chrome.storage.local.set({ agp_templates: DEFAULT_TEMPLATES });
     }
+    // Re-inject content scripts into already-open Facebook tabs so Auto-Joiner & docks work without manual tab refresh
+    injectContentScriptsIntoOpenFacebookTabs().catch(() => {});
     await logger.info('background', `AI Group Poster installed/updated (${details.reason})`);
   } catch (err) {
     console.error('Error during onInstalled initialization:', err);
@@ -823,11 +883,11 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
           const win = await chrome.windows.create({
             url: discoveryUrl,
             type: 'popup',
-            width: 500,
+            width: 520,
             height: 680,
             top: 80,
             left: 80,
-            focused: true,
+            focused: false,
           });
 
           if (win && win.type === 'popup' && win.id) {
@@ -863,38 +923,15 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
 
     // 2. Wait for initial load and any mobile www -> m.facebook.com redirect to complete
     await waitForTabReady(tabId, 16000);
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, 450));
 
-    const sendDiscoveryCommand = async (): Promise<any> => {
-      // Ensure content script is ready
-      let isScriptReady: boolean = await new Promise(resolve => {
-        chrome.tabs.sendMessage(tabId!, { type: 'CHECK_FACEBOOK_SESSION' }, res => {
-          resolve(!chrome.runtime.lastError && Boolean(res?.success));
-        });
-      });
-
-      if (!isScriptReady && chrome.scripting) {
-        try {
-          await chrome.scripting.executeScript({
-            target: { tabId: tabId! },
-            files: ['facebook-content.js'],
-          });
-          await new Promise(r => setTimeout(r, 300));
-        } catch (e) {
-          console.warn('[AGP:Worker] Script injection warning:', e);
-        }
-      }
-
-      return await new Promise(resolve => {
-        chrome.tabs.sendMessage(tabId!, { type: 'START_GROUP_DISCOVERY' }, res => {
-          if (chrome.runtime.lastError) {
-            resolve({ success: false, error: chrome.runtime.lastError.message, channelError: true });
-          } else {
-            resolve(res || { success: false, error: 'No response from content script' });
-          }
-        });
-      });
-    };
+    // Wait for content script readiness & inject dynamically (manifest-aware path) if needed
+    let scriptReady = false;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      scriptReady = await ensureTabHasContentScript(tabId);
+      if (scriptReady) break;
+      await new Promise(r => setTimeout(r, 400));
+    }
 
     await setDiscoveryProgress({
       state: 'DISCOVERING',
@@ -907,12 +944,76 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
       lastDiscoveredAt: Date.now(),
     });
 
-    // 5. Send START_GROUP_DISCOVERY (with single redirect-recovery retry for Kiwi mobile redirects)
-    let csResponse = await sendDiscoveryCommand();
-    if (!csResponse?.success && csResponse?.channelError) {
-      await waitForTabReady(tabId, 8000);
-      csResponse = await sendDiscoveryCommand();
-    }
+    // Event-driven async discovery (prevents MV3 60s sendMessage port timeout on large group lists!)
+    const runAsyncDiscovery = () =>
+      new Promise<any>(resolve => {
+        let settled = false;
+        let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+        let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+        const finish = (res: any) => {
+          if (settled) return;
+          settled = true;
+          if (timeoutTimer) clearTimeout(timeoutTimer);
+          if (pollTimer) clearInterval(pollTimer);
+          try {
+            chrome.runtime.onMessage.removeListener(onDiscoveryMessage);
+          } catch {}
+          try {
+            chrome.tabs.onRemoved.removeListener(onTabRemoved);
+          } catch {}
+          resolve(res);
+        };
+
+        const onDiscoveryMessage = (msg: any, msgSender: chrome.runtime.MessageSender) => {
+          if (msg?.type === 'GROUP_DISCOVERY_FINISHED' && (!msgSender.tab || msgSender.tab.id === tabId)) {
+            if (msg.payload) {
+              finish({ success: true, payload: msg.payload });
+            } else {
+              finish({ success: false, error: msg.error || 'Discovery finished without payload' });
+            }
+          }
+        };
+
+        const onTabRemoved = (removedTabId: number) => {
+          if (removedTabId === tabId) {
+            finish({ success: false, tabClosedEarly: true, error: 'Sync window was closed before scan completed' });
+          }
+        };
+
+        chrome.runtime.onMessage.addListener(onDiscoveryMessage);
+        chrome.tabs.onRemoved.addListener(onTabRemoved);
+
+        // Hard 180s ceiling so background never hangs forever
+        timeoutTimer = setTimeout(() => {
+          finish({ success: false, timedOut: true, error: 'Discovery scan timed out after 3 minutes' });
+        }, 180000);
+
+        // Keepalive ping to content tab every 6s while scanning
+        pollTimer = setInterval(() => {
+          chrome.tabs.sendMessage(tabId!, { type: 'GET_DEBUG_METRICS' }, () => {
+            void chrome.runtime.lastError;
+          });
+        }, 6000);
+
+        // Trigger async scan
+        chrome.tabs.sendMessage(tabId!, { type: 'START_GROUP_DISCOVERY', asyncMode: true }, async ack => {
+          if (chrome.runtime.lastError || !ack?.success) {
+            // Re-inject & retry once synchronously in case page was still initializing
+            await ensureTabHasContentScript(tabId!);
+            chrome.tabs.sendMessage(tabId!, { type: 'START_GROUP_DISCOVERY', asyncMode: true }, ack2 => {
+              if (chrome.runtime.lastError || !ack2?.success) {
+                finish({
+                  success: false,
+                  error: chrome.runtime.lastError?.message || ack2?.error || 'Could not start discovery on Facebook tab',
+                });
+              }
+            });
+          }
+        });
+      });
+
+    let csResponse = await runAsyncDiscovery();
 
     // 6. Clean up popup window or temporary mobile sync tab cleanly when finished
     if (createdWindowId) {
@@ -929,6 +1030,23 @@ async function executeGroupDiscovery(): Promise<DiscoveryProgress> {
         console.warn('[AGP:Worker] Sync tab auto-close note:', closeErr);
       }
       activeDiscoveryTabId = null;
+    }
+
+    // If user closed early or timed out AFTER incremental batches already saved groups, surface saved groups gracefully!
+    if (!csResponse?.success) {
+      const savedSoFar = await getGroups();
+      if ((csResponse?.tabClosedEarly || csResponse?.timedOut) && savedSoFar.length > 0) {
+        csResponse = {
+          success: true,
+          payload: {
+            groups: [],
+            totalFoundOnPage: savedSoFar.length,
+            isPartial: true,
+            outcome: 'PARTIAL',
+            completionReason: csResponse.tabClosedEarly ? 'USER_CANCELLED' : 'STAGNANT_TIMEOUT',
+          },
+        };
+      }
     }
 
     if (csResponse?.success && csResponse.payload) {
@@ -1089,11 +1207,51 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
           break;
         }
 
+        case 'ENSURE_FB_CONTENT_SCRIPT': {
+          const p = message.payload as { tabId?: number } | undefined;
+          let targetTabId = p?.tabId;
+          if (!targetTabId) {
+            const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+            if (active?.id && active.url?.includes('facebook.com')) {
+              targetTabId = active.id;
+            }
+          }
+          if (targetTabId) {
+            const injected = await ensureTabHasContentScript(targetTabId);
+            if (injected) {
+              chrome.tabs.sendMessage(targetTabId, { type: 'AGP_ENSURE_SEARCH_DOCK' }, () => {
+                void chrome.runtime.lastError;
+              });
+            }
+            sendResponse({ success: injected });
+          } else {
+            sendResponse({ success: false, error: 'No Facebook tab found' });
+          }
+          break;
+        }
+
         case 'GROUP_BATCH_DISCOVERED': {
           const p = message.payload as any;
           if (p && p.liveGroups && Array.isArray(p.liveGroups)) {
+            if (p.profile && p.profile.isLoggedIn && p.profile.name) {
+              const existingAcc = await getFacebookAccount();
+              if (!existingAcc || !existingAcc.name || existingAcc.name === 'Facebook User') {
+                await setFacebookAccount({
+                  isLoggedIn: true,
+                  name: p.profile.name,
+                  profileUrl: p.profile.profileUrl || 'https://www.facebook.com',
+                  avatarUrl: p.profile.avatarUrl || '',
+                  userId: p.profile.userId || '',
+                  totalGroupsCount: p.verifiedCount || p.liveGroups.length,
+                  lastSyncedAt: Date.now(),
+                });
+              }
+            }
             try {
-              await mergeDiscoveredGroups(p.liveGroups, { syncMode: 'merge' });
+              await mergeDiscoveredGroups(p.liveGroups, {
+                syncMode: 'merge',
+                accountContext: p.accountContext,
+              });
             } catch (mergeErr) {
               console.warn('[AGP:Worker] Live batch merge warning:', mergeErr);
             }

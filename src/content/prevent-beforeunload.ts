@@ -90,18 +90,30 @@ import { convertToRichHtml, deduplicateRepeatedCaption } from '../utils/text-sty
           const clone = resp.clone();
           clone.text().then(text => {
             if (text.includes('Group') && (text.includes('/groups/') || text.includes('__typename":"Group"'))) {
-              const groups: Array<{ name: string; id: string }> = [];
-              const regex = /"__typename"\s*:\s*"Group"[^}]*?"id"\s*:\s*"(\d+)"[^}]*?"name"\s*:\s*"([^"]+)"/g;
-              let m: RegExpExecArray | null;
-              while ((m = regex.exec(text)) !== null) {
-                if (m[1] && m[2] && m[2].trim().length >= 2) {
-                  groups.push({ id: m[1], name: m[2].trim() });
+              const decodeUnicode = (s: string) => {
+                try {
+                  return s
+                    .replace(/\\u([\dA-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+                    .replace(/\\\//g, '/');
+                } catch {
+                  return s;
                 }
-              }
-              const nodeRegex = /"node"\s*:\s*\{\s*"__typename"\s*:\s*"Group"\s*,\s*"id"\s*:\s*"(\d+)"\s*,\s*"name"\s*:\s*"([^"]+)"/g;
-              while ((m = nodeRegex.exec(text)) !== null) {
-                if (m[1] && m[2] && m[2].trim().length >= 2) {
-                  groups.push({ id: m[1], name: m[2].trim() });
+              };
+              const groups: Array<{ name: string; id: string }> = [];
+              const patterns = [
+                /"__typename"\s*:\s*"Group"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g,
+                /"__typename"\s*:\s*"Group"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"/g,
+                /"node"\s*:\s*\{[\s\S]{0,160}?"__typename"\s*:\s*"Group"[\s\S]{0,450}?"id"\s*:\s*"(\d+)"[\s\S]{0,450}?"name"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g,
+              ];
+              for (const regex of patterns) {
+                let m: RegExpExecArray | null;
+                while ((m = regex.exec(text)) !== null) {
+                  const gId = /^\d+$/.test(m[1]) ? m[1] : m[2];
+                  const rawName = /^\d+$/.test(m[1]) ? m[2] : m[1];
+                  const decoded = decodeUnicode((rawName || '').trim());
+                  if (gId && decoded.length >= 2) {
+                    groups.push({ id: gId, name: decoded });
+                  }
                 }
               }
               if (groups.length > 0) {

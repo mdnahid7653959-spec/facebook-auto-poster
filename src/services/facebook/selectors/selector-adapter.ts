@@ -286,7 +286,7 @@ export function verifyGroupCandidate(anchor: HTMLAnchorElement | Element): Candi
 
   if (!card) {
     let p = anchor.parentElement;
-    for (let i = 0; i < 7 && p && p !== document.body; i++) {
+    for (let i = 0; i < 7 && p && (typeof document === 'undefined' || p !== document.body); i++) {
       const pText = (p.textContent || '').toLowerCase();
       const anchorsCount = p.querySelectorAll ? p.querySelectorAll('a[href*="/groups/"]').length : 0;
       if (
@@ -316,9 +316,18 @@ export function verifyGroupCandidate(anchor: HTMLAnchorElement | Element): Candi
     }
 
     // Check if card explicitly is an unjoined/suggested recommendation card
-    // Only check if card is bounded (does not contain multiple different group links)
+    // Only check if card wraps a single distinct group (never let an outer multi-card container reject joined cards)
     const cardGroupAnchors = card.querySelectorAll ? Array.from(card.querySelectorAll('a[href*="/groups/"]')) : [];
-    const isSingleCard = cardGroupAnchors.length <= 4;
+    const distinctGroupPaths = new Set(
+      cardGroupAnchors
+        .map(a => {
+          const h = (a as HTMLAnchorElement).href || a.getAttribute('href') || '';
+          const m = h.match(/\/groups\/([^/?#]+)/i);
+          return m && m[1] ? m[1].toLowerCase() : '';
+        })
+        .filter(s => s && !NON_GROUP_SLUGS.has(s))
+    );
+    const isSingleCard = distinctGroupPaths.size <= 1;
 
     if (isSingleCard) {
       if (

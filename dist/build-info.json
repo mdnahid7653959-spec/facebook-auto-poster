@@ -1,8 +1,8 @@
 {
   "version": "1.0.1",
-  "commitSha": "134502d35394475959158f8410bf8790c2d4ac6b",
-  "shortSha": "134502d",
-  "message": "chore(mobile): point setup guide ZIP download to latest main Kiwi build",
-  "commitDate": "2026-12-12T11:02:19+06:00",
-  "builtAt": "2026-12-12T05:09:43.793Z"
+  "commitSha": "db1a02440dfb8ffb53ad8ef32508e7fc07cfbfda",
+  "shortSha": "db1a024",
+  "message": "fix(window,posting): enforce separate browser isolation and detect approval toasts reliably",
+  "commitDate": "2026-12-12T11:10:06+06:00",
+  "builtAt": "2026-12-12T06:50:19.641Z"
 }

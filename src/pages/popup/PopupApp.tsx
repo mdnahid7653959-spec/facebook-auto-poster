@@ -859,7 +859,7 @@ export const PopupApp: React.FC = () => {
       }
     }
 
-    // Fast initial scan on open if user is currently on a Facebook tab
+    // Fast initial scan on open if user is currently on a Facebook tab + auto-inject script if missing (e.g. after extension reload)
     if (typeof chrome !== 'undefined' && chrome.tabs?.query) {
       try {
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -867,7 +867,14 @@ export const PopupApp: React.FC = () => {
             const activeTab = tabs && tabs[0];
             if (activeTab?.id && activeTab.url && activeTab.url.includes('facebook.com')) {
               chrome.tabs.sendMessage(activeTab.id, { type: 'GET_FACEBOOK_USER_INFO' }, (res) => {
-                if (chrome.runtime && !chrome.runtime.lastError && res?.groups && res.groups.length > 0) {
+                if (chrome.runtime?.lastError) {
+                  chrome.runtime.sendMessage(
+                    { type: 'ENSURE_FB_CONTENT_SCRIPT', payload: { tabId: activeTab.id } },
+                    () => {
+                      void chrome.runtime?.lastError;
+                    }
+                  );
+                } else if (res?.groups && res.groups.length > 0) {
                   debouncedLoadData();
                 }
               });
@@ -889,8 +896,15 @@ export const PopupApp: React.FC = () => {
     };
   }, [loadData]);
 
-  // Sync from Facebook action
-  // Sync from Facebook action - Always runs in a dedicated small detached popup window!
+  useEffect(() => {
+    if (!isDiscovering) return;
+    const poll = setInterval(() => {
+      loadData();
+    }, 1200);
+    return () => clearInterval(poll);
+  }, [isDiscovering, loadData]);
+
+  // Sync from Facebook action - Runs in a dedicated sync popup window while popup stays open showing live progress!
   const handleTriggerFullSync = () => {
     setIsDiscovering(true);
     setDiscoveryProgress(prev => ({
@@ -901,11 +915,20 @@ export const PopupApp: React.FC = () => {
     }));
 
     if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-      chrome.runtime.sendMessage({ type: 'START_GROUP_DISCOVERY' }, (res: any) => {
+      chrome.runtime.sendMessage({ type: 'START_GROUP_DISCOVERY' }, async (res: any) => {
         setIsDiscovering(false);
-        loadData();
+        await loadData();
+        if (chrome.runtime?.lastError) {
+          showToast('Sync running in background — reopen popup in a moment');
+          return;
+        }
         if (res?.success) {
-          showToast(`Synced ${res.progress?.foundCount || groups.length} groups`);
+          const p = res.progress;
+          if (p?.state === 'DISCOVERY_FAILED') {
+            showToast(p.message || 'Sync could not connect to Facebook');
+          } else {
+            showToast(`Synced ${p?.foundCount ?? 0} groups`);
+          }
         }
       });
     } else {
@@ -1614,8 +1637,12 @@ export const PopupApp: React.FC = () => {
                   <div className="text-xs font-medium text-ink-primary truncate tabular-nums">
                     {groups.length} groups{account?.name ? ` · ${account.name}` : ''}
                   </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    {lastSyncedFormatted ? `Synced ${lastSyncedFormatted}` : 'Ready for sequential queue'}
+                  <div className="text-[11px] text-ink-muted mt-0.5 truncate max-w-[230px]" title={discoveryProgress.message}>
+                    {discoveryProgress.state === 'DISCOVERY_FAILED'
+                      ? (discoveryProgress.message || 'Sync failed — make sure Facebook is logged in')
+                      : lastSyncedFormatted
+                      ? `Synced ${lastSyncedFormatted}`
+                      : 'Ready for sequential queue'}
                   </div>
                 </div>
                 <span
@@ -1653,12 +1680,33 @@ export const PopupApp: React.FC = () => {
 
               {/* Empty State or List */}
               {groups.length === 0 && !isDiscovering ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 p-4">
+                <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2.5 p-4">
                   <Users size={24} strokeWidth={1.5} className="text-ink-muted" />
-                  <div className="text-xs font-medium text-ink-primary">No groups synced</div>
-                  <div className="text-xs text-ink-muted">
-                    Sync from Facebook or import links in Bulk add
+                  <div className="text-xs font-medium text-ink-primary">
+                    {discoveryProgress.state === 'DISCOVERY_FAILED' ? 'Sync could not find groups' : 'No groups synced'}
                   </div>
+                  <div className="text-xs text-ink-muted max-w-[260px]">
+                    {discoveryProgress.state === 'DISCOVERY_FAILED'
+                      ? (discoveryProgress.message || 'Open Facebook logged in and try Sync again.')
+                      : 'Sync your joined groups from Facebook, import links in Bulk add, or open Assistant on an open Facebook Search page.'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+                        chrome.runtime.sendMessage({ type: 'ENSURE_FB_CONTENT_SCRIPT' }, (r) => {
+                          if (chrome.runtime?.lastError || !r?.success) {
+                            showToast('Open a facebook.com tab first');
+                          } else {
+                            showToast('Assistant enabled on active Facebook tab');
+                          }
+                        });
+                      }
+                    }}
+                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-raised hover:bg-surface-card border border-hairline text-ink-primary transition-colors"
+                  >
+                    Open Assistant on Active Facebook Tab
+                  </button>
                 </div>
               ) : (
                 <>
